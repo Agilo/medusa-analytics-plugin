@@ -69,18 +69,36 @@ async function fetchExchangeRates(
   }
 }
 
-export async function getStoreCurrencyCode(
-  scope: Pick<MedusaContainer, 'resolve'>,
-): Promise<string> {
+async function listStoreCurrencies(scope: Pick<MedusaContainer, 'resolve'>) {
   const storeModuleService = scope.resolve(Modules.STORE);
   const stores = await storeModuleService.listStores(
     {},
     { relations: ['supported_currencies'] },
   );
+  return stores?.[0]?.supported_currencies ?? [];
+}
+
+export async function getStoreCurrencyCodes(
+  scope: Pick<MedusaContainer, 'resolve'>,
+): Promise<string[]> {
+  const currencies = await listStoreCurrencies(scope);
+  const codes = [
+    ...currencies.filter((c) => c.is_default),
+    ...currencies.filter((c) => !c.is_default),
+  ]
+    .map((c) => c.currency_code?.toUpperCase())
+    .filter((code): code is string => Boolean(code));
+  const unique = [...new Set(codes)];
+  return unique.length ? unique : [DEFAULT_CURRENCY];
+}
+
+export async function getStoreCurrencyCode(
+  scope: Pick<MedusaContainer, 'resolve'>,
+): Promise<string> {
+  const currencies = await listStoreCurrencies(scope);
   return (
-    stores?.[0]?.supported_currencies
-      ?.find((c) => c.is_default)
-      ?.currency_code?.toUpperCase() || DEFAULT_CURRENCY
+    currencies.find((c) => c.is_default)?.currency_code?.toUpperCase() ||
+    DEFAULT_CURRENCY
   );
 }
 

@@ -23,7 +23,7 @@ The Medusa Analytics Plugin is a lightweight analytics extension for the Medusa 
 
 ## Features
 
-- **Date Range Picker** with presets: This Month, Last Month, Last 3 Months, Custom Range (applies to all analytics)
+- **Date Range Picker** with presets: This Month, Last Month, Last 3 Months, Custom Range (applies to all analytics). Dates and periods are UTC calendar days, e.g. "This Month" is the current month in UTC.
 - **Tabbed Interface**: Switch between Orders, Products, Customers and Returns analytics
 - **Charts & KPIs**:
   - **Orders Tab**:
@@ -55,7 +55,7 @@ The Medusa Analytics Plugin is a lightweight analytics extension for the Medusa 
 
 - A return counts once it's confirmed: its status is **requested**, **received** or **partially received**. Returns that were started but not confirmed (**open**) and **canceled** returns are left out. Returns created as part of exchanges and claims are included.
 - **Total Returns**, **Returned Value**, **Returns Over Time** and **Return Reasons** use the **date the return was created**: they cover returns created in the selected period, whenever the order was placed.
-  - Returned Value is the value of the returned units (their share of the line item total), converted to the store's default currency.
+  - Returned Value is the value of the returned units (their share of the line item total). It's shown separately for each currency, in that currency, with no currency conversion: every currency enabled in the store (the default one first), followed by any other currency that had returns.
   - Return Reasons sums the requested quantity per reason. Items without a reason are shown as "No reason".
 - **Return Rate** and **Most-Returned Products** are based on the **orders placed in the selected period** (draft and canceled orders excluded), whenever they were returned:
   - Return Rate is the share of those orders with at least one return.

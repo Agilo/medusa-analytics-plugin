@@ -194,6 +194,15 @@ medusaIntegrationTestRunner({
           ).rejects.toMatchObject({ response: { status: 400 } });
         });
 
+        it('returns 400 for a date that is not yyyy-MM-dd', async () => {
+          await expect(
+            api.get(
+              '/admin/agilo-analytics/returns?preset=custom&date_from=2024-02-30&date_to=2024-03-31',
+              { headers },
+            ),
+          ).rejects.toMatchObject({ response: { status: 400 } });
+        });
+
         it('returns 400 for a custom preset without dates', async () => {
           await expect(
             api.get(
@@ -216,10 +225,11 @@ medusaIntegrationTestRunner({
             total_returns: 0,
             prev_returns_percent: 0,
             return_rate: 0,
-            returned_value: 0,
+            returned_value: [
+              { currency_code: 'EUR', value: 0, prev_percent: 0 },
+            ],
             reasons: [],
             returned_variants: [],
-            currency_code: 'EUR',
           });
           expect(res.data.returns_over_time.length).toBeGreaterThan(0);
           expect(
@@ -243,7 +253,7 @@ medusaIntegrationTestRunner({
           expect(res.data.total_returns).toEqual(1);
           expect(res.data.prev_returns_percent).toEqual(100);
           expect(res.data.return_rate).toEqual(100);
-          expect(res.data.returned_value).toBeCloseTo(
+          expect(res.data.returned_value[0].value).toBeCloseTo(
             Number(item.total) / item.quantity,
             2,
           );
@@ -268,6 +278,39 @@ medusaIntegrationTestRunner({
               return_rate: 100,
               reasons: [{ name: reason.label, quantity: 1 }],
             },
+          ]);
+        });
+
+        it('lists the returned value per enabled currency, without converting', async () => {
+          const { stores } = (await api.get('/admin/stores', adminHeaders()))
+            .data;
+          await api.post(
+            `/admin/stores/${stores[0].id}`,
+            {
+              supported_currencies: [
+                { currency_code: 'usd' },
+                { currency_code: 'eur', is_default: true },
+              ],
+            },
+            adminHeaders(),
+          );
+          const order = seeder.order;
+          await fulfillAndReturn(order);
+
+          const res = await api.get(
+            '/admin/agilo-analytics/returns?preset=this-month',
+            { headers },
+          );
+
+          const item = order.items[0];
+          expect(res.status).toEqual(200);
+          expect(res.data.returned_value).toEqual([
+            {
+              currency_code: 'EUR',
+              value: expect.closeTo(Number(item.total) / item.quantity, 2),
+              prev_percent: 100,
+            },
+            { currency_code: 'USD', value: 0, prev_percent: 0 },
           ]);
         });
 
@@ -324,7 +367,7 @@ medusaIntegrationTestRunner({
           );
 
           const item = order.items[0];
-          expect(res.data.returned_value).toBeCloseTo(
+          expect(res.data.returned_value[0].value).toBeCloseTo(
             Number(item.total) / item.quantity,
             2,
           );
@@ -370,7 +413,9 @@ medusaIntegrationTestRunner({
           const res = await api.get(RANGE_URL, { headers });
 
           expect(res.data.total_returns).toEqual(0);
-          expect(res.data.returned_value).toEqual(0);
+          expect(res.data.returned_value).toEqual([
+            { currency_code: 'EUR', value: 0, prev_percent: 0 },
+          ]);
           expect(res.data.reasons).toEqual([]);
         });
       });

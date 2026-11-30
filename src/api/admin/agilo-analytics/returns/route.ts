@@ -8,7 +8,6 @@ import {
   ContainerRegistrationKeys,
   MedusaError,
 } from '@medusajs/framework/utils';
-import { format } from 'date-fns';
 import {
   adminOrdersListQuerySchema,
   calculateDateRangeMethod,
@@ -17,11 +16,8 @@ import {
   getDateGroupingKey,
   getPercentChange,
 } from '../../../../utils/orders';
-import {
-  createStoreCurrencyConverter,
-  getStoreCurrencyAndRates,
-  getStoreCurrencyCode,
-} from '../../../../utils/currency';
+import { formatDateOnly } from '../../../../utils/dates';
+import { getStoreCurrencyCodes } from '../../../../utils/currency';
 
 export const ELIGIBLE_RETURN_STATUSES = [
   'requested',
@@ -116,16 +112,15 @@ export async function GET(
   }
 
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY);
-  const logger = req.scope.resolve(ContainerRegistrationKeys.LOGGER);
 
   const { current, previous, days } = calculateDateRange(validatedQuery);
   const currentRange = {
-    from: format(current.start, 'yyyy-MM-dd'),
-    to: format(current.end, 'yyyy-MM-dd'),
+    from: formatDateOnly(current.start),
+    to: formatDateOnly(current.end),
   };
   const previousRange = {
-    from: format(previous.start, 'yyyy-MM-dd'),
-    to: format(previous.end, 'yyyy-MM-dd'),
+    from: formatDateOnly(previous.start),
+    to: formatDateOnly(previous.end),
   };
   const createdAtFilter = (range: { from: string; to: string }) => ({
     $gte: range.from + 'T00:00:00Z',
@@ -224,33 +219,22 @@ export async function GET(
     }
   }
 
-  const { currencyCode, exchangeRates } = returnOrderIds.length
-    ? await getStoreCurrencyAndRates(req.scope)
-    : {
-        currencyCode: await getStoreCurrencyCode(req.scope),
-        exchangeRates: null,
-      };
-  const toStoreCurrency = createStoreCurrencyConverter({
-    currencyCode,
-    exchangeRates,
-    logger,
-  });
+  const storeCurrencyCodes = await getStoreCurrencyCodes(req.scope);
 
-  const getReturnedValue = (rets: ReturnInPeriod[]) => {
-    let total = 0;
+  const getReturnedValueByCurrency = (rets: ReturnInPeriod[]) => {
+    const valueByCurrency: Record<string, number> = {};
     for (const ret of rets) {
+      const currency = (
+        ret.order?.currency_code || storeCurrencyCodes[0]
+      ).toUpperCase();
       let value = 0;
       for (const item of ret.items ?? []) {
         value +=
           toNumber(item.quantity) * (unitValueByItemId[item.item_id] ?? 0);
       }
-      const converted = toStoreCurrency(
-        value,
-        ret.order?.currency_code ?? currencyCode,
-      );
-      if (converted !== null) total += converted;
+      valueByCurrency[currency] = (valueByCurrency[currency] ?? 0) + value;
     }
-    return total;
+    return valueByCurrency;
   };
 
   const getReturnRate = (orders: CohortOrder[]) => {
@@ -395,8 +379,29 @@ export async function GET(
 
   const returnRate = getReturnRate(cohortOrders);
   const prevReturnRate = getReturnRate(prevCohortOrders);
-  const returnedValue = getReturnedValue(returns);
-  const prevReturnedValue = getReturnedValue(prevReturns);
+  const returnedValueByCurrency = getReturnedValueByCurrency(returns);
+  const prevReturnedValueByCurrency = getReturnedValueByCurrency(prevReturns);
+  const otherCurrencyCodes = [
+    ...new Set([
+      ...Object.keys(returnedValueByCurrency),
+      ...Object.keys(prevReturnedValueByCurrency),
+    ]),
+  ]
+    .filter((code) => !storeCurrencyCodes.includes(code))
+    .sort();
+  const returnedValue = [...storeCurrencyCodes, ...otherCurrencyCodes].map(
+    (currency_code) => {
+      const value = returnedValueByCurrency[currency_code] ?? 0;
+      return {
+        currency_code,
+        value,
+        prev_percent: getPercentChange(
+          value,
+          prevReturnedValueByCurrency[currency_code] ?? 0,
+        ),
+      };
+    },
+  );
 
   res.json({
     total_returns: returns.length,
@@ -404,14 +409,9 @@ export async function GET(
     return_rate: returnRate,
     prev_return_rate_percent: getPercentChange(returnRate, prevReturnRate),
     returned_value: returnedValue,
-    prev_returned_value_percent: getPercentChange(
-      returnedValue,
-      prevReturnedValue,
-    ),
     returns_over_time: returnsOverTime,
     reasons,
     returned_variants: returnedVariants,
-    currency_code: currencyCode,
   } satisfies ReturnAnalyticsResponse);
 }
 
@@ -421,8 +421,15 @@ export type ReturnAnalyticsResponse = {
   /** % of orders created in the range with at least one return, whenever it was made. */
   return_rate: number;
   prev_return_rate_percent: number;
-  returned_value: number;
-  prev_returned_value_percent: number;
+  /**
+   * Per currency, not converted: the store's enabled currencies (default
+   * first), then any other currency that had returns.
+   */
+  returned_value: {
+    currency_code: string;
+    value: number;
+    prev_percent: number;
+  }[];
   returns_over_time: { name: string; count: number }[];
   reasons: { name: string; quantity: number }[];
   /** Variants returned from orders created in the range, most returned first. */
@@ -439,5 +446,4 @@ export type ReturnAnalyticsResponse = {
     /** Most common first; the quantities add up to `returned_quantity`. */
     reasons: { name: string; quantity: number }[];
   }[];
-  currency_code: string;
 };

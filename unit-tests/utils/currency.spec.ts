@@ -5,6 +5,7 @@ import {
   DEFAULT_CURRENCY,
   getExchangeRatesTtl,
   getStoreCurrencyAndRates,
+  getStoreCurrencyCodes,
 } from '../../src/utils/currency';
 
 const RATES = { rates: { USD: 2, GBP: 0.5 } };
@@ -169,5 +170,36 @@ describe('getExchangeRatesTtl', () => {
       zone: 'Europe/Berlin',
     });
     expect(getExchangeRatesTtl(now)).toBe(23 * 60 * 60);
+  });
+});
+
+describe('getStoreCurrencyCodes', () => {
+  const scopeWithCurrencies = (
+    currencies: { currency_code: string; is_default: boolean }[],
+  ) =>
+    ({
+      resolve: () => ({
+        listStores: jest
+          .fn()
+          .mockResolvedValue([{ supported_currencies: currencies }]),
+      }),
+    }) as any;
+
+  it('lists the enabled currencies upper-cased, default first', async () => {
+    await expect(
+      getStoreCurrencyCodes(
+        scopeWithCurrencies([
+          { currency_code: 'usd', is_default: false },
+          { currency_code: 'eur', is_default: true },
+          { currency_code: 'gbp', is_default: false },
+        ]),
+      ),
+    ).resolves.toEqual(['EUR', 'USD', 'GBP']);
+  });
+
+  it('falls back to the default currency when the store has none', async () => {
+    await expect(
+      getStoreCurrencyCodes(scopeWithCurrencies([])),
+    ).resolves.toEqual([DEFAULT_CURRENCY]);
   });
 });

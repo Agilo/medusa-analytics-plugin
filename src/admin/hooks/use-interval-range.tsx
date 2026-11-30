@@ -1,5 +1,6 @@
 import * as React from 'react';
 import type { DateRange } from 'react-day-picker';
+import { addUtcDays, utcToday } from '../../utils/dates';
 
 export type IntervalOption = '30-days-ago' | '60-days-ago' | '90-days-ago';
 
@@ -10,9 +11,8 @@ const intervalToDays = {
 } as const;
 
 const getRangeForInterval = (interval: IntervalOption): DateRange => {
-  const to = new Date();
-  const from = new Date(to);
-  from.setDate(to.getDate() - intervalToDays[interval]);
+  const to = utcToday();
+  const from = addUtcDays(to, -intervalToDays[interval]);
 
   return {
     from,

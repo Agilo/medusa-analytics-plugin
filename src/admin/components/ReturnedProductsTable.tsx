@@ -218,16 +218,12 @@ export const ReturnedProductsTable: React.FC<ReturnedProductsTableProps> = ({
     setPagination((current) => ({ ...current, pageIndex: 0 }));
   }, []);
 
-  // Keep the page in range when the list shrinks (e.g. a new date range).
-  React.useEffect(() => {
-    const lastPageIndex = Math.max(
-      0,
-      Math.ceil(filteredProducts.length / pagination.pageSize) - 1,
-    );
-    if (pagination.pageIndex > lastPageIndex) {
-      setPagination((current) => ({ ...current, pageIndex: lastPageIndex }));
-    }
-  }, [filteredProducts.length, pagination.pageIndex, pagination.pageSize]);
+  // React Query keeps the same array on identical refetches, so those don't reset.
+  const [prevProducts, setPrevProducts] = React.useState(products);
+  if (products !== prevProducts) {
+    setPrevProducts(products);
+    setPagination((current) => ({ ...current, pageIndex: 0 }));
+  }
 
   const table = useDataTable({
     columns,

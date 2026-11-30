@@ -20,7 +20,13 @@ import {
   User,
 } from '@medusajs/icons';
 import { ChartNoAxesCombined } from 'lucide-react';
-import { subMonths, startOfMonth, endOfMonth, format, parse } from 'date-fns';
+import {
+  endOfUtcMonth,
+  formatDateOnly,
+  parseDateOnly,
+  startOfUtcMonth,
+  utcToday,
+} from '../../../utils/dates';
 import {
   Button,
   CalendarCell,
@@ -52,6 +58,7 @@ import { StackedBarChart } from '../../components/StackedBarChart';
 import { CustomersTableSkeleton } from '../../skeletons/CustomerTableSkeleton';
 import { CustomersTable } from '../../components/CustomersTable';
 import { useReturnAnalytics } from '../../hooks/return-analytics';
+import type { ReturnAnalyticsResponse } from '../../lib/data/return-analytics';
 import { ReturnedProductsTable } from '../../components/ReturnedProductsTable';
 import { ReturnedProductsTableSkeleton } from '../../skeletons/ReturnedProductsTableSkeleton';
 
@@ -60,22 +67,69 @@ function formatPercentChange(value: number | undefined) {
   return `${percent > 0 ? '+' : ''}${percent}% from previous period`;
 }
 
+function KpiCard<T>({
+  icon,
+  title,
+  data,
+  isError,
+  errorMessage,
+  children,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  data: T | undefined;
+  isError: boolean;
+  errorMessage?: string;
+  children: (data: T) => React.ReactNode;
+}) {
+  let content: React.ReactNode;
+  if (data !== undefined) {
+    content = children(data);
+  } else if (isError) {
+    content = (
+      <>
+        <Text size="xlarge" weight="plus" className="text-ui-fg-muted">
+          Unavailable
+        </Text>
+        <Text
+          size="xsmall"
+          className="text-ui-fg-error truncate"
+          title={errorMessage}
+        >
+          {errorMessage || 'Unable to load data.'}
+        </Text>
+      </>
+    );
+  } else {
+    content = <SmallCardSkeleton />;
+  }
+
+  return (
+    <Container className="relative">
+      {icon}
+      <Text size="small">{title}</Text>
+      {content}
+    </Container>
+  );
+}
+
 // Helper functions to convert between DateRange and RangeValue<DateValue>
 function dateToCalendarDate(date: Date): CalendarDate {
   return new CalendarDate(
-    date.getFullYear(),
-    date.getMonth() + 1,
-    date.getDate(),
+    date.getUTCFullYear(),
+    date.getUTCMonth() + 1,
+    date.getUTCDate(),
   );
 }
 
 function calendarDateToDate(calendarDate: DateValue): Date {
+  const today = utcToday();
   const year =
-    'year' in calendarDate ? calendarDate.year : new Date().getFullYear();
+    'year' in calendarDate ? calendarDate.year : today.getUTCFullYear();
   const month =
-    'month' in calendarDate ? calendarDate.month : new Date().getMonth() + 1;
-  const day = 'day' in calendarDate ? calendarDate.day : new Date().getDate();
-  return new Date(year, month - 1, day);
+    'month' in calendarDate ? calendarDate.month : today.getUTCMonth() + 1;
+  const day = 'day' in calendarDate ? calendarDate.day : today.getUTCDate();
+  return new Date(Date.UTC(year, month - 1, day));
 }
 
 function dateRangeToRangeValue(
@@ -103,19 +157,23 @@ function rangeValueToDateRange(
 function presetToDateRange(
   preset: 'this-month' | 'last-month' | 'last-3-months',
 ): DateRange {
-  const today = new Date();
-  if (preset === 'this-month') return { from: startOfMonth(today), to: today };
+  const today = utcToday();
+  if (preset === 'this-month')
+    return { from: startOfUtcMonth(today), to: today };
   if (preset === 'last-month')
     return {
-      from: startOfMonth(subMonths(today, 1)),
-      to: endOfMonth(subMonths(today, 1)),
+      from: startOfUtcMonth(today, -1),
+      to: endOfUtcMonth(today, -1),
     };
 
   return {
-    from: startOfMonth(subMonths(today, 3)),
-    to: endOfMonth(subMonths(today, 1)),
+    from: startOfUtcMonth(today, -3),
+    to: endOfUtcMonth(today, -1),
   };
 }
+
+// Stable reference: the table resets to page 1 whenever `products` changes.
+const NO_RETURNED_VARIANTS: ReturnAnalyticsResponse['returned_variants'] = [];
 
 const DATE_RANGE_REGEX = /^(\d{4}-\d{2}-\d{2})-(\d{4}-\d{2}-\d{2})$/;
 
@@ -134,9 +192,11 @@ const AnalyticsPage = () => {
 
     const dates = rangeParam.match(DATE_RANGE_REGEX);
     if (dates) {
-      const from = parse(dates[1], 'yyyy-MM-dd', new Date());
-      const to = parse(dates[2], 'yyyy-MM-dd', new Date());
-      return { from, to };
+      const from = parseDateOnly(dates[1]);
+      const to = parseDateOnly(dates[2]);
+      if (from && to) {
+        return { from, to };
+      }
     }
 
     return undefined;
@@ -209,9 +269,8 @@ const AnalyticsPage = () => {
             const currentDate = presetToDateRange(rangeParam);
             params.set(
               'range',
-              `${format(currentDate.from || new Date(), 'yyyy-MM-dd')}-${format(
-                currentDate.to || new Date(),
-                'yyyy-MM-dd',
+              `${formatDateOnly(currentDate.from || utcToday())}-${formatDateOnly(
+                currentDate.to || utcToday(),
               )}`,
             );
           }
@@ -228,10 +287,7 @@ const AnalyticsPage = () => {
       if (value?.from && value?.to) {
         params.set(
           'range',
-          `${format(value.from, 'yyyy-MM-dd')}-${format(
-            value.to,
-            'yyyy-MM-dd',
-          )}`,
+          `${formatDateOnly(value.from)}-${formatDateOnly(value.to)}`,
         );
       }
       setSearchParams(params);
@@ -820,66 +876,76 @@ const AnalyticsPage = () => {
             </Tabs.Content>
             <Tabs.Content value="returns">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-                <Container className="relative">
-                  <ArrowUturnLeft className="absolute right-6 top-4 text-ui-fg-muted" />
-                  <Text size="small">Total Returns</Text>
-                  {returnQuery.isLoading ? (
-                    <SmallCardSkeleton />
-                  ) : (
+                <KpiCard
+                  icon={
+                    <ArrowUturnLeft className="absolute right-6 top-4 text-ui-fg-muted" />
+                  }
+                  title="Total Returns"
+                  data={returnQuery.data}
+                  isError={returnQuery.isError}
+                  errorMessage={returnQuery.error?.message}
+                >
+                  {(data) => (
                     <>
                       <Text size="xlarge" weight="plus">
-                        {returnQuery.data?.total_returns || 0}
+                        {data.total_returns}
                       </Text>
                       <Text size="xsmall" className="text-ui-fg-muted">
-                        {formatPercentChange(
-                          returnQuery.data?.prev_returns_percent,
-                        )}
+                        {formatPercentChange(data.prev_returns_percent)}
                       </Text>
                     </>
                   )}
-                </Container>
-                <Container className="relative">
-                  <ReceiptPercent className="absolute right-6 top-4 text-ui-fg-muted" />
-                  <Text size="small">Return Rate</Text>
-                  {returnQuery.isLoading ? (
-                    <SmallCardSkeleton />
-                  ) : (
+                </KpiCard>
+                <KpiCard
+                  icon={
+                    <ReceiptPercent className="absolute right-6 top-4 text-ui-fg-muted" />
+                  }
+                  title="Return Rate"
+                  data={returnQuery.data}
+                  isError={returnQuery.isError}
+                  errorMessage={returnQuery.error?.message}
+                >
+                  {(data) => (
                     <>
                       <Text size="xlarge" weight="plus">
-                        {returnQuery.data?.return_rate || 0}%
+                        {data.return_rate}%
                       </Text>
                       <Text size="xsmall" className="text-ui-fg-muted">
-                        {formatPercentChange(
-                          returnQuery.data?.prev_return_rate_percent,
-                        )}
+                        {formatPercentChange(data.prev_return_rate_percent)}
                       </Text>
                       <Text size="xsmall" className="text-ui-fg-muted">
                         Of orders placed in this period
                       </Text>
                     </>
                   )}
-                </Container>
-                <Container className="relative">
-                  <ChartNoAxesCombined className="absolute right-6 text-ui-fg-muted top-4 size-[15px]" />
-                  <Text size="small">Returned Value</Text>
-                  {returnQuery.isLoading ? (
-                    <SmallCardSkeleton />
-                  ) : (
-                    <>
-                      <Text size="xlarge" weight="plus">
-                        {new Intl.NumberFormat(undefined, {
-                          style: 'currency',
-                          currency: returnQuery.data?.currency_code || 'EUR',
-                        }).format(returnQuery.data?.returned_value || 0)}
-                      </Text>
-                      <Text size="xsmall" className="text-ui-fg-muted">
-                        {formatPercentChange(
-                          returnQuery.data?.prev_returned_value_percent,
-                        )}
-                      </Text>
-                    </>
+                </KpiCard>
+                <KpiCard
+                  icon={
+                    <ChartNoAxesCombined className="absolute right-6 text-ui-fg-muted top-4 size-[15px]" />
+                  }
+                  title="Returned Value"
+                  data={returnQuery.data}
+                  isError={returnQuery.isError}
+                  errorMessage={returnQuery.error?.message}
+                >
+                  {(data) => (
+                    <div className="space-y-2">
+                      {data.returned_value.map((entry) => (
+                        <div key={entry.currency_code}>
+                          <Text size="xlarge" weight="plus">
+                            {new Intl.NumberFormat(undefined, {
+                              style: 'currency',
+                              currency: entry.currency_code,
+                            }).format(entry.value)}
+                          </Text>
+                          <Text size="xsmall" className="text-ui-fg-muted">
+                            {formatPercentChange(entry.prev_percent)}
+                          </Text>
+                        </div>
+                      ))}
+                    </div>
                   )}
-                </Container>
+                </KpiCard>
               </div>
               <div className="flex max-md:flex-col gap-4 mb-4">
                 <div className="flex-1">
@@ -956,7 +1022,10 @@ const AnalyticsPage = () => {
                   </Text>
                 ) : (
                   <ReturnedProductsTable
-                    products={returnQuery.data?.returned_variants || []}
+                    products={
+                      returnQuery.data?.returned_variants ??
+                      NO_RETURNED_VARIANTS
+                    }
                   />
                 )}
               </Container>

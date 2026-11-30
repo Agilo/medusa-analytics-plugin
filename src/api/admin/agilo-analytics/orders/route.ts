@@ -4,7 +4,6 @@ import {
   ContainerRegistrationKeys,
   MedusaError,
 } from '@medusajs/framework/utils';
-import { format } from 'date-fns';
 import {
   adminOrdersListQuerySchema,
   calculateDateRangeMethod,
@@ -13,6 +12,7 @@ import {
   getDateGroupingKey,
   getPercentChange,
 } from '../../../../utils/orders';
+import { formatDateOnly } from '../../../../utils/dates';
 import {
   createStoreCurrencyConverter,
   getStoreCurrencyAndRates,
@@ -81,10 +81,10 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
 
   const { current, previous, days } = calculateDateRange(validatedQuery);
 
-  const currentFrom = format(current.start, 'yyyy-MM-dd');
-  const currentTo = format(current.end, 'yyyy-MM-dd');
-  const previousFrom = format(previous.start, 'yyyy-MM-dd');
-  const previousTo = format(previous.end, 'yyyy-MM-dd');
+  const currentFrom = formatDateOnly(current.start);
+  const currentTo = formatDateOnly(current.end);
+  const previousFrom = formatDateOnly(previous.start);
+  const previousTo = formatDateOnly(previous.end);
 
   const orders = await fetchOrders({
     from: currentFrom,

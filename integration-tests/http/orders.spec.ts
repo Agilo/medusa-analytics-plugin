@@ -126,14 +126,14 @@ medusaIntegrationTestRunner({
         });
       });
 
-      it('should return 500 for invalid date format', async () => {
+      it('should return 400 for invalid date format', async () => {
         await expect(
           api.get(
             '/admin/agilo-analytics/orders?preset=custom&date_from=not-a-date&date_to=2024-01-31',
             { headers },
           ),
         ).rejects.toMatchObject({
-          response: { status: 500 },
+          response: { status: 400 },
         });
       });
 
@@ -385,9 +385,9 @@ medusaIntegrationTestRunner({
           }),
         );
         const res = await api.get(
-          `/admin/agilo-analytics/orders?preset=custom&date_from=${
-            dates[dates.length - 1]
-          }&date_to=${dates[0]}`,
+          `/admin/agilo-analytics/orders?preset=custom&date_from=${dates[
+            dates.length - 1
+          ].slice(0, 10)}&date_to=${dates[0].slice(0, 10)}`,
           { headers },
         );
 

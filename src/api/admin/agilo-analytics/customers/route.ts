@@ -5,23 +5,24 @@ import {
   MedusaError,
   BigNumber,
 } from '@medusajs/framework/utils';
-import { format } from 'date-fns';
 import { z } from 'zod';
 
 import {
   calculateDateRangeMethod,
+  dateOnlySchema,
   formatZodIssues,
   getAllDateGroupingKeys,
   getDateGroupingKey,
 } from '../../../../utils/orders';
+import { formatDateOnly } from '../../../../utils/dates';
 import {
   createStoreCurrencyConverter,
   getStoreCurrencyAndRates,
 } from '../../../../utils/currency';
 
 export const adminCustomerAnalyticsQuerySchema = z.object({
-  date_from: z.string(),
-  date_to: z.string(),
+  date_from: dateOnlySchema,
+  date_to: dateOnlySchema,
 });
 
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
@@ -102,8 +103,8 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     preset: 'custom',
   });
 
-  const currentFrom = format(current.start, 'yyyy-MM-dd');
-  const currentTo = format(current.end, 'yyyy-MM-dd');
+  const currentFrom = formatDateOnly(current.start);
+  const currentTo = formatDateOnly(current.end);
 
   let groupBy: 'day' | 'week' | 'month' = 'day';
   if (days > 120) {

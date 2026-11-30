@@ -6,13 +6,13 @@ import {
   Modules,
 } from '@medusajs/framework/utils';
 import { z } from 'zod';
-import { formatZodIssues } from '../../../../utils/orders';
+import { dateOnlySchema, formatZodIssues } from '../../../../utils/orders';
 
 const DEFAULT_THRESHOLD = 5;
 
 export const adminProductAnalyticsQuerySchema = z.object({
-  date_from: z.string(),
-  date_to: z.string(),
+  date_from: dateOnlySchema,
+  date_to: dateOnlySchema,
 });
 
 export async function GET(req: MedusaRequest, res: MedusaResponse) {

@@ -150,7 +150,7 @@ export const CustomersTable: React.FC<CustomersTableProps> = ({
     columns,
     data: shownCustomers,
     getRowId: (customer) => customer.customer_id,
-    rowCount: customers.length,
+    rowCount: filteredCustomers.length,
     search: {
       state: search,
       onSearchChange: (value) => {
@@ -200,11 +200,12 @@ export const CustomersTable: React.FC<CustomersTableProps> = ({
             },
             empty: {
               heading: 'No customers available',
-              description: 'Customers with activity in this period will appear here.',
+              description:
+                'Customers with activity in this period will appear here.',
             },
           }}
         />
-        {customers.length > PAGE_SIZE && <DataTable.Pagination />}
+        {filteredCustomers.length > PAGE_SIZE && <DataTable.Pagination />}
       </ChartCard>
     </DataTable>
   );

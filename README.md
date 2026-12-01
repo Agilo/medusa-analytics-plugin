@@ -24,7 +24,7 @@ The Medusa Analytics Plugin is a lightweight analytics extension for the Medusa 
 ## Features
 
 - **Date Range Picker** with presets: This Month, Last Month, Last 3 Months, Custom Range (applies to all analytics)
-- **Tabbed Interface**: Switch between Orders, Products, and Customers analytics
+- **Tabbed Interface**: Switch between Orders, Products, Customers, and Returns analytics
 - **Charts & KPIs**:
   - **Orders Tab**:
     - Total Orders (KPI)
@@ -41,6 +41,18 @@ The Medusa Analytics Plugin is a lightweight analytics extension for the Medusa 
     - Total, new, and returning customer KPIs
     - New vs. Returning Customers (Chart)
     - Top Customers by Sales (Table)
+  - **Returns Tab**:
+    - Total Returns, Return Rate, and Returned Value KPIs
+    - Returns Over Time (Line Chart)
+    - Return Reasons (Bar Chart)
+    - Most-Returned Products (Table)
+
+### How returns are counted
+
+- Confirmed returns include requested, received, and partially received returns. Open and canceled returns are excluded. Returns associated with exchanges and claims are included.
+- Total Returns, Returned Value, Returns Over Time, and Return Reasons use the return creation date. Returned Value is shown per currency without conversion.
+- Return Rate and Most-Returned Products use orders placed in the selected period, excluding draft and canceled orders. The rate counts orders with at least one return; returned products are grouped by variant and ranked by returned quantity.
+- Recent order periods can show lower return rates because those orders have had less time to be returned.
 
 ### Widgets
 

@@ -113,14 +113,14 @@ medusaIntegrationTestRunner({
           response: { status: 400 },
         });
       });
-      it('should return 500 for invalid date format', async () => {
+      it('should return 400 for invalid date format', async () => {
         await expect(
           api.get(
             '/admin/agilo-analytics/products?date_from=not-a-date&date_to=2024-01-31',
             { headers },
           ),
         ).rejects.toMatchObject({
-          response: { status: 500 },
+          response: { status: 400 },
         });
       });
       it('should return 200 and expected keys', async () => {

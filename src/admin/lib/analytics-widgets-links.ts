@@ -1,7 +1,7 @@
 import { DateRange } from 'react-day-picker';
-import { format } from 'date-fns';
+import { formatDateOnly } from '../../utils/dates';
 
-export const formatDateYYYYMMDD = (date: Date) => format(date, 'yyyy-MM-dd');
+export const formatDateYYYYMMDD = formatDateOnly;
 
 export const dateRangeToAnalyticsRangeParam = (range?: DateRange) => {
   if (!range?.from) {

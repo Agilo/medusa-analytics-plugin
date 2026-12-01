@@ -2,6 +2,7 @@ import {
   getAllDateGroupingKeys,
   getDateGroupingKey,
   getWeekRangeKeyForDate,
+  adminOrdersListQuerySchema,
 } from '../../src/utils/orders';
 
 describe('date utils', () => {
@@ -138,6 +139,21 @@ describe('date utils', () => {
       });
     });
   });
+});
+
+describe('adminOrdersListQuerySchema date validation', () => {
+  it.each(['2024-13-01', '2024-02-30', '01-03-2024', '2024-03-01T00:00:00Z'])(
+    'rejects date_from=%p',
+    (date_from) => {
+      expect(
+        adminOrdersListQuerySchema.safeParse({
+          preset: 'custom',
+          date_from,
+          date_to: '2024-03-31',
+        }).success,
+      ).toBe(false);
+    },
+  );
 });
 
 describe('comparison periods', () => {

@@ -16,6 +16,8 @@ import {
   ChevronLeft,
   ChevronRight,
   User,
+  ArrowUturnLeft,
+  ReceiptPercent,
 } from '@medusajs/icons';
 import { ChartNoAxesCombined } from 'lucide-react';
 import { subMonths, startOfMonth, endOfMonth, format, parse } from 'date-fns';
@@ -57,6 +59,17 @@ import { productVariantPalette } from '../../components/chart-theme';
 import { buildProductVariantChart } from '../../lib/product-variant-chart';
 import { CustomersTableSkeleton } from '../../skeletons/CustomerTableSkeleton';
 import { CustomersTable } from '../../components/CustomersTable';
+import { useReturnAnalytics } from '../../hooks/return-analytics';
+import type { ReturnAnalyticsResponse } from '../../lib/data/return-analytics';
+import { ReturnedProductsTable } from '../../components/ReturnedProductsTable';
+import { ReturnedProductsTableSkeleton } from '../../skeletons/ReturnedProductsTableSkeleton';
+
+const NO_RETURNED_VARIANTS: ReturnAnalyticsResponse['returned_variants'] = [];
+
+function formatPercentChange(value: number | undefined) {
+  const percent = value || 0;
+  return `${percent > 0 ? '+' : ''}${percent}% from previous period`;
+}
 
 // Helper functions to convert between DateRange and RangeValue<DateValue>
 function dateToCalendarDate(date: Date): CalendarDate {
@@ -170,9 +183,20 @@ const AnalyticsPage = () => {
     date,
   );
 
+  const activeTab = searchParams.get('tab') || 'orders';
+  const returnQuery = useReturnAnalytics(
+    ['this-month', 'last-month', 'last-3-months'].includes(rangeParam)
+      ? rangeParam
+      : 'custom',
+    date,
+    { enabled: activeTab === 'returns' },
+  );
+
   const someOrderCountsGreaterThanZero = orderQuery.data?.order_count?.some(
     (item) => item.count > 0 || item.previous_count > 0,
   );
+  const someReturnCountsGreaterThanZero =
+    returnQuery.data?.returns_over_time?.some((item) => item.count > 0);
 
   const someOrderSalesGreaterThanZero = orderQuery.data?.order_sales?.some(
     (item) => item.sales > 0 || item.previous_sales > 0,
@@ -393,6 +417,12 @@ const AnalyticsPage = () => {
           >
             Customers
           </Tabs.Trigger>
+          <Tabs.Trigger
+            value="returns"
+            disabled={orderQuery.isLoading || productQuery.isLoading}
+          >
+            Returns
+          </Tabs.Trigger>
         </Tabs.List>
         <div className="mt-6">
           <Tabs.Content value="orders">
@@ -606,6 +636,7 @@ const AnalyticsPage = () => {
               </div>
             </div>
           </Tabs.Content>
+
           <Tabs.Content value="products">
             <ChartCard
               title="Top-Selling Products"
@@ -855,6 +886,147 @@ const AnalyticsPage = () => {
                 )}
               </div>
             </div>
+          </Tabs.Content>
+          <Tabs.Content value="returns">
+            <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+              <Container className="relative">
+                <ArrowUturnLeft className="absolute right-6 top-4 text-ui-fg-muted" />
+                <Text size="small">Total Returns</Text>
+                {returnQuery.isLoading ? (
+                  <SmallCardSkeleton />
+                ) : returnQuery.isError ? (
+                  <MetricErrorState />
+                ) : (
+                  <>
+                    <Text size="xlarge" weight="plus">
+                      {returnQuery.data?.total_returns ?? 0}
+                    </Text>
+                    <Text size="xsmall" className="text-ui-fg-muted">
+                      {formatPercentChange(
+                        returnQuery.data?.prev_returns_percent,
+                      )}
+                    </Text>
+                  </>
+                )}
+              </Container>
+              <Container className="relative">
+                <ReceiptPercent className="absolute right-6 top-4 text-ui-fg-muted" />
+                <Text size="small">Return Rate</Text>
+                {returnQuery.isLoading ? (
+                  <SmallCardSkeleton />
+                ) : returnQuery.isError ? (
+                  <MetricErrorState />
+                ) : (
+                  <>
+                    <Text size="xlarge" weight="plus">
+                      {returnQuery.data?.return_rate ?? 0}%
+                    </Text>
+                    <Text size="xsmall" className="text-ui-fg-muted">
+                      {formatPercentChange(
+                        returnQuery.data?.prev_return_rate_percent,
+                      )}
+                    </Text>
+                  </>
+                )}
+              </Container>
+              <Container className="relative">
+                <ChartBar className="absolute right-6 top-4 text-ui-fg-muted" />
+                <Text size="small">Returned Value</Text>
+                {returnQuery.isLoading ? (
+                  <SmallCardSkeleton />
+                ) : returnQuery.isError ? (
+                  <MetricErrorState />
+                ) : (
+                  <div className="space-y-2">
+                    {(returnQuery.data?.returned_value ?? []).map((entry) => (
+                      <div key={entry.currency_code}>
+                        <Text size="xlarge" weight="plus">
+                          {new Intl.NumberFormat(undefined, {
+                            style: 'currency',
+                            currency: entry.currency_code,
+                          }).format(entry.value)}
+                        </Text>
+                        <Text size="xsmall" className="text-ui-fg-muted">
+                          {formatPercentChange(entry.prev_percent)}
+                        </Text>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Container>
+            </div>
+            <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+              <ChartCard
+                title="Returns Over Time"
+                description="Number of returns created in the selected period"
+                className="min-w-0"
+              >
+                <ChartStateWrapper
+                  loadingVariant="line"
+                  isLoading={returnQuery.isLoading}
+                  isError={returnQuery.isError}
+                  errorMessage={returnQuery.error?.message}
+                  isEmpty={
+                    !returnQuery.data?.returns_over_time?.length ||
+                    !someReturnCountsGreaterThanZero
+                  }
+                >
+                  <div className="h-[240px] w-full">
+                    <LineChart
+                      data={returnQuery.data?.returns_over_time ?? []}
+                      xAxisDataKey="name"
+                      yAxisDataKey="count"
+                    />
+                  </div>
+                </ChartStateWrapper>
+              </ChartCard>
+              <ChartCard
+                title="Return Reasons"
+                description="Returned quantity by reason in the selected period"
+                className="min-w-0"
+              >
+                <ChartStateWrapper
+                  loadingVariant="bar"
+                  isLoading={returnQuery.isLoading}
+                  isError={returnQuery.isError}
+                  errorMessage={returnQuery.error?.message}
+                  isEmpty={!returnQuery.data?.reasons?.length}
+                >
+                  <div className="h-[240px] w-full">
+                    <BarChart
+                      data={returnQuery.data?.reasons ?? []}
+                      xAxisDataKey="name"
+                      yAxisDataKey="quantity"
+                      useStableColors
+                      colorKeyField="name"
+                    />
+                  </div>
+                </ChartStateWrapper>
+              </ChartCard>
+            </div>
+            {returnQuery.isLoading ? (
+              <ChartCard
+                title="Most-Returned Products"
+                description="Returned variants from orders placed in the selected period"
+                flushContent
+                contentClassName="[&>div>div]:border-y-0"
+              >
+                <ReturnedProductsTableSkeleton />
+              </ChartCard>
+            ) : returnQuery.isError ? (
+              <TableErrorState
+                title="Most-Returned Products"
+                onRetry={() => void returnQuery.refetch()}
+              />
+            ) : (
+              <ReturnedProductsTable
+                products={
+                  returnQuery.data?.returned_variants ?? NO_RETURNED_VARIANTS
+                }
+                title="Most-Returned Products"
+                description="Returned variants from orders placed in the selected period"
+              />
+            )}
           </Tabs.Content>
         </div>
       </Tabs>

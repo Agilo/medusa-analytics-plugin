@@ -112,7 +112,7 @@ export const ProductsTable: React.FC<ProductsTableProps> = ({
     columns,
     data: shownProducts,
     getRowId: (product) => product.sku,
-    rowCount: products.length,
+    rowCount: filteredProducts.length,
     search: {
       state: search,
       onSearchChange: (value) => {
@@ -168,7 +168,7 @@ export const ProductsTable: React.FC<ProductsTableProps> = ({
             },
           }}
         />
-        {products.length > PAGE_SIZE && <DataTable.Pagination />}
+        {filteredProducts.length > PAGE_SIZE && <DataTable.Pagination />}
       </ChartCard>
     </DataTable>
   );

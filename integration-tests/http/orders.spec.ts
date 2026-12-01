@@ -287,20 +287,33 @@ medusaIntegrationTestRunner({
         );
       });
       it('should correctly handle orders with different created_at dates in different months', async () => {
-        const prevMonth = subMonths(new Date(), 1);
-        const dates: string[] = [];
-        dates.push(
-          format(startOfMonth(prevMonth), 'yyyy-MM-dd') + 'T00:00:00Z',
+        const now = new Date();
+        const previousMonthStart = new Date(
+          Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1),
         );
-        dates.push(
-          format(endOfMonth(prevMonth), 'yyyy-MM-dd') + 'T23:59:59.999Z',
+        const previousMonthEnd = new Date(
+          Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 0, 23, 59, 59, 999),
         );
-        dates.push(
-          format(startOfMonth(new Date()), 'yyyy-MM-dd') + 'T00:00:00Z',
+        const currentMonthStart = new Date(
+          Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1),
         );
-        dates.push(
-          format(endOfMonth(new Date()), 'yyyy-MM-dd') + 'T23:59:59.999Z',
+        const currentDayEnd = new Date(
+          Date.UTC(
+            now.getUTCFullYear(),
+            now.getUTCMonth(),
+            now.getUTCDate(),
+            23,
+            59,
+            59,
+            999,
+          ),
         );
+        const dates = [
+          previousMonthStart.toISOString(),
+          previousMonthEnd.toISOString(),
+          currentMonthStart.toISOString(),
+          currentDayEnd.toISOString(),
+        ];
         await Promise.all(
           dates.map(async (d) => {
             return createOrderSeeder({

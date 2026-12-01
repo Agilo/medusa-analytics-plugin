@@ -3,6 +3,7 @@ import { AdminOrder } from '@medusajs/framework/types';
 import {
   ContainerRegistrationKeys,
   generateJwtToken,
+  Modules,
 } from '@medusajs/framework/utils';
 import { createOrderSeeder } from '../fixtures/orders';
 import {
@@ -282,18 +283,22 @@ medusaIntegrationTestRunner({
         });
 
         it('lists the returned value per enabled currency, without converting', async () => {
-          const { stores } = (await api.get('/admin/stores', adminHeaders()))
-            .data;
-          await api.post(
-            `/admin/stores/${stores[0].id}`,
-            {
-              supported_currencies: [
-                { currency_code: 'usd' },
-                { currency_code: 'eur', is_default: true },
-              ],
-            },
-            adminHeaders(),
-          );
+          const storeModuleService = getContainer().resolve(Modules.STORE);
+          const [store] = await storeModuleService.listStores();
+          const supportedCurrencies = [
+            { currency_code: 'usd' },
+            { currency_code: 'eur', is_default: true },
+          ];
+          if (store) {
+            await storeModuleService.updateStores(store.id, {
+              supported_currencies: supportedCurrencies,
+            });
+          } else {
+            await storeModuleService.createStores({
+              name: 'Test Store',
+              supported_currencies: supportedCurrencies,
+            });
+          }
           const order = seeder.order;
           await fulfillAndReturn(order);
 

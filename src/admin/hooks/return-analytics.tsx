@@ -1,6 +1,6 @@
-import { DateRange } from 'react-day-picker';
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions } from '@tanstack/react-query';
+import type { AnalyticsDateRange } from '../lib/data/date-range';
 import {
   ReturnAnalyticsResponse,
   retrieveReturnAnalytics,
@@ -8,7 +8,7 @@ import {
 
 export const useReturnAnalytics = (
   preset: string,
-  query: DateRange | undefined,
+  query: AnalyticsDateRange | undefined,
   options?: Omit<
     UseQueryOptions<ReturnAnalyticsResponse | undefined, Error>,
     'queryKey' | 'queryFn'

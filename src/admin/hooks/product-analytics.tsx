@@ -1,11 +1,11 @@
-import { DateRange } from 'react-day-picker';
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryOptions } from '@tanstack/react-query';
+import type { AnalyticsDateRange } from '../lib/data/date-range';
 import { retrieveProductAnalytics } from '../lib/data/product-analytics';
 import type { ProductAnalyticsResponse } from '../../api/admin/agilo-analytics/products/route';
 
 export const useProductAnalytics = (
-  query: DateRange | undefined,
+  query: AnalyticsDateRange | undefined,
   options?: Omit<
     UseQueryOptions<ProductAnalyticsResponse | undefined, Error>,
     'queryKey' | 'queryFn'

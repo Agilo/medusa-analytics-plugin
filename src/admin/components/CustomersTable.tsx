@@ -50,7 +50,7 @@ export const CustomersTable: React.FC<CustomersTableProps> = ({
 
   const navigate = useNavigate();
 
-  const shownCustomers = React.useMemo(() => {
+  const filteredCustomers = React.useMemo(() => {
     let filtered = customers.filter(
       (customer) =>
         customer.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -73,11 +73,17 @@ export const CustomersTable: React.FC<CustomersTableProps> = ({
       });
     }
 
-    return filtered.slice(
-      pagination.pageIndex * pagination.pageSize,
-      (pagination.pageIndex + 1) * pagination.pageSize,
-    );
-  }, [customers, search, sorting, pagination]);
+    return filtered;
+  }, [customers, search, sorting]);
+
+  const shownCustomers = React.useMemo(
+    () =>
+      filteredCustomers.slice(
+        pagination.pageIndex * pagination.pageSize,
+        (pagination.pageIndex + 1) * pagination.pageSize,
+      ),
+    [filteredCustomers, pagination],
+  );
 
   const columns = React.useMemo(
     () => [

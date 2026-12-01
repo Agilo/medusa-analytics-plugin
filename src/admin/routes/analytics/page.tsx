@@ -1,13 +1,6 @@
 import * as React from 'react';
 import { defineRouteConfig } from '@medusajs/admin-sdk';
-import {
-  Container,
-  DateRange,
-  Heading,
-  Select,
-  Tabs,
-  Text,
-} from '@medusajs/ui';
+import { Container, Heading, Select, Tabs, Text } from '@medusajs/ui';
 import {
   ChartBar,
   ShoppingCart,
@@ -20,7 +13,13 @@ import {
   ReceiptPercent,
 } from '@medusajs/icons';
 import { ChartNoAxesCombined } from 'lucide-react';
-import { subMonths, startOfMonth, endOfMonth, format, parse } from 'date-fns';
+import {
+  endOfUtcMonth,
+  formatDateOnly,
+  parseDateOnly,
+  startOfUtcMonth,
+  utcToday,
+} from '../../../utils/dates';
 import {
   Button,
   CalendarCell,
@@ -38,6 +37,7 @@ import {
 import { CalendarDate } from '@internationalized/date';
 import type { RangeValue } from '@react-types/shared';
 import { useSearchParams } from 'react-router-dom';
+import type { CalendarDateRange } from '../../lib/data/date-range';
 import { LineChart } from '../../components/LineChart';
 import { BarChart } from '../../components/BarChart';
 import { PieChart } from '../../components/PieChart';
@@ -72,59 +72,57 @@ function formatPercentChange(value: number | undefined) {
 }
 
 // Helper functions to convert between DateRange and RangeValue<DateValue>
-function dateToCalendarDate(date: Date): CalendarDate {
+function utcDateToCalendarDate(date: Date): CalendarDate {
   return new CalendarDate(
-    date.getFullYear(),
-    date.getMonth() + 1,
-    date.getDate(),
+    date.getUTCFullYear(),
+    date.getUTCMonth() + 1,
+    date.getUTCDate(),
   );
 }
 
-function calendarDateToDate(calendarDate: DateValue): Date {
-  const year =
-    'year' in calendarDate ? calendarDate.year : new Date().getFullYear();
-  const month =
-    'month' in calendarDate ? calendarDate.month : new Date().getMonth() + 1;
-  const day = 'day' in calendarDate ? calendarDate.day : new Date().getDate();
-  return new Date(year, month - 1, day);
+function calendarDateFromValue(value: DateValue): CalendarDate {
+  return new CalendarDate(value.year, value.month, value.day);
 }
 
 function dateRangeToRangeValue(
-  dateRange: DateRange | undefined,
+  dateRange: CalendarDateRange | undefined,
 ): RangeValue<DateValue> | null {
   if (!dateRange?.from) return null;
   return {
-    start: dateToCalendarDate(dateRange.from),
-    end: dateRange.to
-      ? dateToCalendarDate(dateRange.to)
-      : dateToCalendarDate(dateRange.from),
+    start: dateRange.from,
+    end: dateRange.to ? dateRange.to : dateRange.from,
   };
 }
 
 function rangeValueToDateRange(
   rangeValue: RangeValue<DateValue> | null,
-): DateRange | undefined {
+): CalendarDateRange | undefined {
   if (!rangeValue) return undefined;
   return {
-    from: calendarDateToDate(rangeValue.start),
-    to: rangeValue.end ? calendarDateToDate(rangeValue.end) : undefined,
+    from: calendarDateFromValue(rangeValue.start),
+    to: rangeValue.end ? calendarDateFromValue(rangeValue.end) : undefined,
   };
 }
 
 function presetToDateRange(
   preset: 'this-month' | 'last-month' | 'last-3-months',
-): DateRange {
-  const today = new Date();
-  if (preset === 'this-month') return { from: startOfMonth(today), to: today };
+): CalendarDateRange {
+  const today = utcToday();
+  if (preset === 'this-month') {
+    return {
+      from: utcDateToCalendarDate(startOfUtcMonth(today)),
+      to: utcDateToCalendarDate(today),
+    };
+  }
   if (preset === 'last-month')
     return {
-      from: startOfMonth(subMonths(today, 1)),
-      to: endOfMonth(subMonths(today, 1)),
+      from: utcDateToCalendarDate(startOfUtcMonth(today, -1)),
+      to: utcDateToCalendarDate(endOfUtcMonth(today, -1)),
     };
 
   return {
-    from: startOfMonth(subMonths(today, 3)),
-    to: endOfMonth(subMonths(today, 1)),
+    from: utcDateToCalendarDate(startOfUtcMonth(today, -3)),
+    to: utcDateToCalendarDate(endOfUtcMonth(today, -1)),
   };
 }
 
@@ -136,7 +134,7 @@ const AnalyticsPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const rangeParam = searchParams.get('range') || 'this-month';
 
-  const date: DateRange | undefined = React.useMemo(() => {
+  const date: CalendarDateRange | undefined = React.useMemo(() => {
     if (
       rangeParam === 'this-month' ||
       rangeParam === 'last-month' ||
@@ -147,9 +145,11 @@ const AnalyticsPage = () => {
 
     const dates = rangeParam.match(DATE_RANGE_REGEX);
     if (dates) {
-      const from = parse(dates[1], 'yyyy-MM-dd', new Date());
-      const to = parse(dates[2], 'yyyy-MM-dd', new Date());
-      return { from, to };
+      const parsedFrom = parseDateOnly(dates[1]);
+      const parsedTo = parseDateOnly(dates[2]);
+      const from = parsedFrom && utcDateToCalendarDate(parsedFrom);
+      const to = parsedTo && utcDateToCalendarDate(parsedTo);
+      if (from && to) return { from, to };
     }
 
     return undefined;
@@ -236,10 +236,7 @@ const AnalyticsPage = () => {
             const currentDate = presetToDateRange(rangeParam);
             params.set(
               'range',
-              `${format(currentDate.from || new Date(), 'yyyy-MM-dd')}-${format(
-                currentDate.to || new Date(),
-                'yyyy-MM-dd',
-              )}`,
+              `${currentDate.from?.toString() || formatDateOnly(utcToday())}-${currentDate.to?.toString() || formatDateOnly(utcToday())}`,
             );
           }
           break;
@@ -250,16 +247,10 @@ const AnalyticsPage = () => {
   );
 
   const updateUrlParams = React.useCallback(
-    (value?: DateRange) => {
+    (value?: CalendarDateRange) => {
       const params = new URLSearchParams(searchParams.toString());
       if (value?.from && value?.to) {
-        params.set(
-          'range',
-          `${format(value.from, 'yyyy-MM-dd')}-${format(
-            value.to,
-            'yyyy-MM-dd',
-          )}`,
-        );
+        params.set('range', `${value.from.toString()}-${value.to.toString()}`);
       }
       setSearchParams(params);
     },

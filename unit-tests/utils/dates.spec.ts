@@ -1,3 +1,4 @@
+import { CalendarDate } from '@internationalized/date';
 import {
   addUtcDays,
   differenceInUtcDays,
@@ -9,8 +10,14 @@ import {
   startOfUtcMonth,
   utcToday,
 } from '../../src/utils/dates';
+import { formatAnalyticsDate } from '../../src/admin/lib/data/date-range';
 
-const TIME_ZONES = ['UTC', 'America/Los_Angeles', 'Pacific/Kiritimati'];
+const TIME_ZONES = [
+  'UTC',
+  'America/Los_Angeles',
+  'Europe/Zagreb',
+  'Pacific/Kiritimati',
+];
 const ORIGINAL_TZ = process.env.TZ;
 
 afterAll(() => {
@@ -64,6 +71,20 @@ describe.each(TIME_ZONES)('date-only helpers in %s', (timeZone) => {
       expect(formatDateOnly(new Date('2024-06-15T00:30:00Z'))).toBe(
         '2024-06-15',
       );
+    });
+  });
+
+  describe('analytics date serialization', () => {
+    it('serializes picker dates and UTC widget dates without timezone shifts', () => {
+      for (const value of ['2024-01-01', '2024-06-15', '2024-12-31']) {
+        const [year, month, day] = value.split('-').map(Number);
+        expect(formatAnalyticsDate(new CalendarDate(year, month, day))).toBe(
+          value,
+        );
+        expect(formatAnalyticsDate(new Date(`${value}T00:00:00.000Z`))).toBe(
+          value,
+        );
+      }
     });
   });
 

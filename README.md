@@ -23,7 +23,7 @@ The Medusa Analytics Plugin is a lightweight analytics extension for the Medusa 
 
 ## Features
 
-- **Date Range Picker** with presets: This Month, Last Month, Last 3 Months, Custom Range (applies to all analytics)
+- **Date Range Picker** with presets: This Month, Last Month, Last 3 Months, Custom Range. Selected dates are interpreted as UTC calendar days across all analytics.
 - **Tabbed Interface**: Switch between Orders, Products, Customers, and Returns analytics
 - **Charts & KPIs**:
   - **Orders Tab**:
@@ -90,6 +90,10 @@ GitHub switches each image to match the viewer’s color scheme.
 ### Customers analytics
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/analytics-customers-plugin-dark.png"><img src="docs/screenshots/analytics-customers-plugin-light.png" alt="Customers analytics"></picture>
+
+### Returns analytics
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/analytics-returns-plugin-dark.png"><img src="docs/screenshots/analytics-returns-plugin-light.png" alt="Returns analytics"></picture>
 
 ### Orders widgets
 

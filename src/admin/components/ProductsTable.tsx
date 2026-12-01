@@ -79,7 +79,7 @@ export const ProductsTable: React.FC<ProductsTableProps> = ({
 
   const navigate = useNavigate();
 
-  const shownProducts = React.useMemo(() => {
+  const filteredProducts = React.useMemo(() => {
     let filtered = products.filter(
       (product) =>
         product.variantName.toLowerCase().includes(search.toLowerCase()) ||
@@ -102,11 +102,17 @@ export const ProductsTable: React.FC<ProductsTableProps> = ({
       });
     }
 
-    return filtered.slice(
-      pagination.pageIndex * pagination.pageSize,
-      (pagination.pageIndex + 1) * pagination.pageSize,
-    );
-  }, [products, search, sorting, pagination]);
+    return filtered;
+  }, [products, search, sorting]);
+
+  const shownProducts = React.useMemo(
+    () =>
+      filteredProducts.slice(
+        pagination.pageIndex * pagination.pageSize,
+        (pagination.pageIndex + 1) * pagination.pageSize,
+      ),
+    [filteredProducts, pagination],
+  );
 
   const table = useDataTable({
     columns,

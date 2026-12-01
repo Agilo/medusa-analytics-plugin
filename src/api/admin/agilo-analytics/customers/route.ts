@@ -5,11 +5,9 @@ import {
   MedusaError,
   BigNumber,
 } from '@medusajs/framework/utils';
-import { z } from 'zod';
-
 import {
   calculateDateRangeMethod,
-  dateOnlySchema,
+  dateOnlyRangeSchema,
   formatZodIssues,
   getAllDateGroupingKeys,
   getDateGroupingKey,
@@ -20,10 +18,7 @@ import {
   getStoreCurrencyAndRates,
 } from '../../../../utils/currency';
 
-export const adminCustomerAnalyticsQuerySchema = z.object({
-  date_from: dateOnlySchema,
-  date_to: dateOnlySchema,
-});
+export const adminCustomerAnalyticsQuerySchema = dateOnlyRangeSchema;
 
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const result = adminCustomerAnalyticsQuerySchema.safeParse(req.query);

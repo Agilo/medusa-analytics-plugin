@@ -16,7 +16,22 @@ export const dateOnlySchema = z
   .string()
   .refine(isDateOnly, { message: 'Expected a date in yyyy-MM-dd format' });
 
-export const adminOrdersListQuerySchema = z.discriminatedUnion('preset', [
+const isOrderedDateRange = (range: { date_from: string; date_to: string }) =>
+  range.date_from <= range.date_to;
+
+const customDateRangeQuerySchema = z
+  .object({
+    date_from: dateOnlySchema,
+    date_to: dateOnlySchema,
+  })
+  .refine(isOrderedDateRange, {
+    message: 'date_from must be on or before date_to',
+    path: ['date_to'],
+  });
+
+export const dateOnlyRangeSchema = customDateRangeQuerySchema;
+
+const adminOrdersListPresetSchema = z.discriminatedUnion('preset', [
   z.object({
     preset: z.literal('custom'),
     date_from: dateOnlySchema,
@@ -32,6 +47,14 @@ export const adminOrdersListQuerySchema = z.discriminatedUnion('preset', [
     preset: z.literal('last-3-months'),
   }),
 ]);
+
+export const adminOrdersListQuerySchema = adminOrdersListPresetSchema.refine(
+  (query) => query.preset !== 'custom' || isOrderedDateRange(query),
+  {
+    message: 'date_from must be on or before date_to',
+    path: ['date_to'],
+  },
+);
 
 /** Uses `issues`, which exists in zod v3 and v4 (`errors` was removed in v4). */
 export function formatZodIssues(error: {

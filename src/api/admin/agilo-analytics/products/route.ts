@@ -5,15 +5,14 @@ import {
   MedusaError,
   Modules,
 } from '@medusajs/framework/utils';
-import { z } from 'zod';
-import { dateOnlySchema, formatZodIssues } from '../../../../utils/orders';
+import {
+  dateOnlyRangeSchema,
+  formatZodIssues,
+} from '../../../../utils/orders';
 
 const DEFAULT_THRESHOLD = 5;
 
-export const adminProductAnalyticsQuerySchema = z.object({
-  date_from: dateOnlySchema,
-  date_to: dateOnlySchema,
-});
+export const adminProductAnalyticsQuerySchema = dateOnlyRangeSchema;
 
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const result = adminProductAnalyticsQuerySchema.safeParse(req.query);

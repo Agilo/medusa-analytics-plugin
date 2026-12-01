@@ -10,10 +10,18 @@ const OrderWidget = () => {
         <SelectInterval />
       </div>
 
-      <div className="flex flex-col lg:flex-row gap-4">
-        <TotalSales />
-        <TotalOrders />
-        <AverageOrderValue />
+      <div className="overflow-x-auto snap-x snap-mandatory pb-2 xl:overflow-visible xl:snap-none xl:pb-0">
+        <div className="flex min-w-[61rem] items-stretch gap-4 xl:min-w-0">
+          <div className="flex min-w-[19rem] flex-1 snap-start xl:min-w-0">
+            <TotalSales />
+          </div>
+          <div className="flex min-w-[19rem] flex-1 snap-start xl:min-w-0">
+            <TotalOrders />
+          </div>
+          <div className="flex min-w-[19rem] flex-1 snap-start xl:min-w-0">
+            <AverageOrderValue />
+          </div>
+        </div>
       </div>
     </IntervalRangeContextProvider>
   );

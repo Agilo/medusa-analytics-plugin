@@ -42,10 +42,7 @@ export const calculateDateRangeMethod: Record<
     prevStart.setDate(prevEnd.getDate() - (days - 1));
 
     return {
-      current: {
-        start: new Date(query.date_from),
-        end: new Date(query.date_to),
-      },
+      current: { start, end },
       previous: { start: prevStart, end: prevEnd },
       days,
     };
@@ -54,12 +51,10 @@ export const calculateDateRangeMethod: Record<
   'this-month': () => {
     const now = new Date();
     const start = startOfMonth(now);
-    const end = endOfMonth(now);
-
-    const prevStart = startOfMonth(subMonths(now, 1));
-    const prevEnd = endOfMonth(subMonths(now, 1));
-
+    const end = startOfDay(now);
     const days = differenceInCalendarDays(end, start) + 1;
+    const prevEnd = addDays(start, -1);
+    const prevStart = addDays(prevEnd, -(days - 1));
 
     return {
       current: { start, end },
@@ -73,10 +68,9 @@ export const calculateDateRangeMethod: Record<
     const start = startOfMonth(last);
     const end = endOfMonth(last);
 
-    const prevStart = startOfMonth(subMonths(last, 1));
-    const prevEnd = endOfMonth(subMonths(last, 1));
-
     const days = differenceInCalendarDays(end, start) + 1;
+    const prevEnd = addDays(start, -1);
+    const prevStart = addDays(prevEnd, -(days - 1));
 
     return {
       current: { start, end },
@@ -90,10 +84,9 @@ export const calculateDateRangeMethod: Record<
     const start = startOfMonth(subMonths(now, 3));
     const end = endOfMonth(subMonths(now, 1));
 
-    const prevStart = startOfMonth(subMonths(now, 6));
-    const prevEnd = endOfMonth(subMonths(now, 4));
-
     const days = differenceInCalendarDays(end, start) + 1;
+    const prevEnd = addDays(start, -1);
+    const prevStart = addDays(prevEnd, -(days - 1));
 
     return {
       current: { start, end },
@@ -119,7 +112,11 @@ export function getWeekRangeKeyForDate(
 ): string {
   const start = startOfDay(parseISO(dateFrom));
   const end = endOfDay(parseISO(dateTo));
-  const targetDate = startOfDay(date);
+  const targetDate = new Date(
+    date.getUTCFullYear(),
+    date.getUTCMonth(),
+    date.getUTCDate(),
+  );
 
   let current = start;
 
@@ -205,35 +202,18 @@ export function getDateGroupingKey(
   dateFrom?: string,
   dateTo?: string,
 ) {
+  const utcCalendarDate = new Date(
+    date.getUTCFullYear(),
+    date.getUTCMonth(),
+    date.getUTCDate(),
+  );
   if (groupBy === 'month') {
-    return format(
-      startOfMonth(
-        new Date(
-          Date.UTC(
-            date.getUTCFullYear(),
-            date.getUTCMonth(),
-            date.getUTCDate(),
-          ),
-        ),
-      ),
-      'yyyy-MM',
-    );
+    return format(startOfMonth(utcCalendarDate), 'yyyy-MM');
   }
   if (groupBy === 'week' && dateFrom && dateTo) {
-    return getWeekRangeKeyForDate(
-      new Date(
-        Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
-      ),
-      dateFrom,
-      dateTo,
-    );
+    return getWeekRangeKeyForDate(date, dateFrom, dateTo);
   }
-  return format(
-    new Date(
-      Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
-    ),
-    'yyyy-MM-dd',
-  );
+  return format(utcCalendarDate, 'yyyy-MM-dd');
 }
 
 /**

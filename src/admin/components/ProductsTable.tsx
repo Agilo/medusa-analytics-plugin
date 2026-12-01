@@ -9,8 +9,11 @@ import {
 
 import { cn } from '../lib/utils';
 import { useNavigate } from 'react-router-dom';
+import { ChartCard } from './ChartCard';
 
 type ProductsTableProps = {
+  title: string;
+  description: string;
   products: {
     sku: string;
     variantName: string;
@@ -58,7 +61,11 @@ const columns = [
 
 const PAGE_SIZE = 10;
 
-export const ProductsTable: React.FC<ProductsTableProps> = ({ products }) => {
+export const ProductsTable: React.FC<ProductsTableProps> = ({
+  title,
+  description,
+  products,
+}) => {
   const [pagination, setPagination] = React.useState<DataTablePaginationState>({
     pageSize: PAGE_SIZE,
     pageIndex: 0,
@@ -108,7 +115,10 @@ export const ProductsTable: React.FC<ProductsTableProps> = ({ products }) => {
     rowCount: products.length,
     search: {
       state: search,
-      onSearchChange: setSearch,
+      onSearchChange: (value) => {
+        setSearch(value);
+        setPagination((current) => ({ ...current, pageIndex: 0 }));
+      },
     },
     pagination: {
       state: pagination,
@@ -116,7 +126,10 @@ export const ProductsTable: React.FC<ProductsTableProps> = ({ products }) => {
     },
     sorting: {
       state: sorting,
-      onSortingChange: setSorting,
+      onSortingChange: (value) => {
+        setSorting(value);
+        setPagination((current) => ({ ...current, pageIndex: 0 }));
+      },
     },
     onRowClick: (_, row) => {
       navigate(
@@ -128,20 +141,35 @@ export const ProductsTable: React.FC<ProductsTableProps> = ({ products }) => {
 
   return (
     <DataTable instance={table}>
-      <DataTable.Toolbar className="px-0 pt-0">
-        <DataTable.Search placeholder="Search..." />
-      </DataTable.Toolbar>
-      <DataTable.Table
-        emptyState={{
-          filtered: {
-            heading: 'No products found',
-          },
-          empty: {
-            heading: 'No products available',
-          },
-        }}
-      />
-      {products.length > PAGE_SIZE && <DataTable.Pagination />}
+      <ChartCard
+        title={title}
+        description={description}
+        flushContent
+        contentClassName="[&>div>div]:border-y-0"
+        action={
+          <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:w-[320px]">
+            <DataTable.Search
+              className="w-full min-w-0"
+              placeholder="Search products..."
+            />
+            <DataTable.SortingMenu />
+          </div>
+        }
+      >
+        <DataTable.Table
+          emptyState={{
+            filtered: {
+              heading: 'No products found',
+              description: 'Try a different product name or SKU.',
+            },
+            empty: {
+              heading: 'No products available',
+              description: 'Products with matching inventory will appear here.',
+            },
+          }}
+        />
+        {products.length > PAGE_SIZE && <DataTable.Pagination />}
+      </ChartCard>
     </DataTable>
   );
 };

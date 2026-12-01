@@ -33,7 +33,7 @@ export const adminOrdersListQuerySchema = z.discriminatedUnion('preset', [
 const DEFAULT_CURRENCY = 'EUR';
 
 function getPercentChange(current: number, previous: number) {
-  if (previous === 0) return current === 0 ? 0 : 100;
+  if (previous === 0) return null;
   return Number((((current - previous) / previous) * 100).toFixed(2));
 }
 
@@ -152,6 +152,10 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
 
   const groupedByKey: Record<string, { orderCount: number; sales: number }> =
     {};
+  const previousGroupedByKey: Record<
+    string,
+    { orderCount: number; sales: number }
+  > = {};
 
   for (const order of orders) {
     const exchangeRate =
@@ -194,6 +198,24 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
         : 1;
     const orderTotal = new BigNumber(order.total).numeric / exchangeRate;
     prevTotalSales += orderTotal;
+
+    // Shift each previous date by the range length before grouping. This aligns
+    // partial weeks and calendar months even when the periods cross months of
+    // different lengths.
+    const previousDate = new Date(order.created_at);
+    const alignedDate = new Date(previousDate.getTime() + days * 86400000);
+    const currentKey = getDateGroupingKey(
+      alignedDate,
+      groupBy,
+      currentFrom,
+      currentTo,
+    );
+
+    if (currentKey) {
+      previousGroupedByKey[currentKey] ??= { orderCount: 0, sales: 0 };
+      previousGroupedByKey[currentKey].orderCount += 1;
+      previousGroupedByKey[currentKey].sales += orderTotal;
+    }
   }
   const prevTotalOrders = prevRangeOrders.length;
 
@@ -203,11 +225,13 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const salesArray = keyRange.map((date) => ({
     name: date,
     sales: groupedByKey[date]?.sales ?? 0,
+    previous_sales: previousGroupedByKey[date]?.sales ?? 0,
   }));
 
   const orderCountArray = keyRange.map((date) => ({
     name: date,
     count: groupedByKey[date]?.orderCount ?? 0,
+    previous_count: previousGroupedByKey[date]?.orderCount ?? 0,
   }));
 
   const regionsArray = Object.entries(regions)
@@ -232,6 +256,14 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     statuses: statusesArray,
     order_sales: salesArray,
     order_count: orderCountArray,
+    previous_total_sales: prevTotalSales,
+    previous_total_orders: prevTotalOrders,
+    comparison_period: {
+      current_from: currentFrom,
+      current_to: currentTo,
+      previous_from: previousFrom,
+      previous_to: previousTo,
+    },
     currency_code: currencyCode,
   } satisfies OrderAnalyticsResponse);
 }
@@ -241,9 +273,25 @@ export type OrderAnalyticsResponse = {
   regions: { name: string; sales: number }[];
   total_sales: number;
   statuses: { name: string; count: number }[];
-  order_sales: { name: string; sales: number }[];
-  prev_sales_percent: number;
-  order_count: { name: string; count: number }[];
-  prev_orders_percent: number;
+  order_sales: {
+    name: string;
+    sales: number;
+    previous_sales: number;
+  }[];
+  prev_sales_percent: number | null;
+  previous_total_sales: number;
+  previous_total_orders: number;
+  comparison_period: {
+    current_from: string;
+    current_to: string;
+    previous_from: string;
+    previous_to: string;
+  };
+  order_count: {
+    name: string;
+    count: number;
+    previous_count: number;
+  }[];
+  prev_orders_percent: number | null;
   currency_code: string;
 };

@@ -1,64 +1,82 @@
-import { Button, Container, Text } from '@medusajs/ui';
+import { Button } from '@medusajs/ui';
+import { ArrowUpRightOnBox } from '@medusajs/icons';
+import { ChartCard } from './ChartCard';
 import { BarChart } from '../components/BarChart';
 import { LineChart } from './LineChart';
 import { useProductAnalytics } from '../hooks/product-analytics';
 import { useIntervalRange } from '../hooks/use-interval-range';
 import { useCustomerAnalytics } from '../hooks/customer-analytics';
-import { ChartStateWrapper } from './StateWrappers';
+import { ChartStateWrapper, KPI_CONTENT_HEIGHT } from './StateWrappers';
 import { withOptionalAnalyticsRange } from '../lib/analytics-widgets-links';
 import { useOrderAnalytics } from '../hooks/order-analytics';
+import { chartSeriesColors } from './chart-theme';
+
+const AnalyticsAction: React.FC<{ href: string; label: string }> = ({
+  href,
+  label,
+}) => (
+  <Button
+    asChild
+    size="small"
+    variant="transparent"
+    className="text-ui-fg-muted"
+  >
+    <a href={href} aria-label={label} title={label}>
+      <ArrowUpRightOnBox className="size-4" aria-hidden="true" />
+    </a>
+  </Button>
+);
 
 // Products
 export const TopSellingProducts = () => {
   const { range } = useIntervalRange();
   const { data, isLoading, isError, error } = useProductAnalytics(range);
-  const topThreeSellers = data?.variantQuantitySold
+  const topThreeSellers = data?.productQuantitySold
     ?.filter((item) => item.quantity > 0)
     .sort((a, b) => b.quantity - a.quantity)
     .slice(0, 3);
 
   return (
-    <Container className="flex flex-col">
-      <div className="flex justify-between">
-        <div>
-          <Text size="large" weight="plus">
-            Top-Selling Products
-          </Text>
-          <Text size="xsmall" className="mb-4 text-ui-fg-muted ">
-            Top products by quantity sold in the selected time period
-          </Text>
-        </div>
-
-        <a
+    <ChartCard
+      title="Top-Selling Products"
+      compact
+      className="flex h-full flex-col"
+      contentClassName="flex flex-1 flex-col"
+      action={
+        <AnalyticsAction
           href={withOptionalAnalyticsRange(
             '/app/analytics?tab=products',
             range,
           )}
-        >
-          <Button variant="transparent" className="text-ui-fg-muted text-xs ">
-            View more
-          </Button>
-        </a>
-      </div>
+          label="Open product analytics"
+        />
+      }
+    >
       <ChartStateWrapper
+        loadingVariant="bar-horizontal"
+        stretch
         isLoading={isLoading}
         isError={isError}
         errorMessage={error?.message}
         isEmpty={!topThreeSellers || topThreeSellers.length === 0}
+        compact
       >
-        <div className="max-w-72 flex-1 text-xs aspect-video">
+        <div
+          className="w-full min-w-0 text-xs"
+          style={{ height: 120, minHeight: 120, flexGrow: 1 }}
+        >
           <BarChart
+            compact
             isHorizontal
             data={topThreeSellers}
             yAxisDataKey="quantity"
-            xAxisDataKey="title"
-            lineColor="#a1a1aa"
-            colorKeyField="title"
+            xAxisDataKey="productTitle"
+            colorKeyField="productTitle"
             hideTooltip
           />
         </div>
       </ChartStateWrapper>
-    </Container>
+    </ChartCard>
   );
 };
 
@@ -67,82 +85,73 @@ export const LowStockVariants = () => {
   const { data, isLoading, isError, error } = useProductAnalytics(range);
 
   return (
-    <Container className="flex flex-col">
-      <div className="flex justify-between">
-        <div>
-          <Text size="large" weight="plus">
-            Low Stock Variants
-          </Text>
-          <Text size="xsmall" className="mb-4 text-ui-fg-muted">
-            Products with inventory below threshold{' '}
-          </Text>
-        </div>
-
-        <a
+    <ChartCard
+      title="Low Stock Variants"
+      compact
+      className="flex h-full flex-col"
+      contentClassName="flex flex-1 flex-col"
+      action={
+        <AnalyticsAction
           href={withOptionalAnalyticsRange(
             '/app/analytics?tab=products#:~:text=Low%20Stock%20Variants',
             range,
           )}
-        >
-          <Button variant="transparent" className="text-ui-fg-muted text-xs ">
-            View more
-          </Button>
-        </a>
-      </div>
+          label="Open low stock variants analytics"
+        />
+      }
+    >
       <ChartStateWrapper
+        loadingVariant="bar-horizontal"
+        stretch
         isLoading={isLoading}
         isError={isError}
         errorMessage={error?.message}
         isEmpty={!data?.lowStockVariants || data.lowStockVariants.length === 0}
+        compact
       >
-        <div className="max-w-72 flex-1 text-xs aspect-video">
+        <div
+          className="w-full min-w-0 text-xs"
+          style={{ height: 120, minHeight: 120, flexGrow: 1 }}
+        >
           <BarChart
+            compact
             isHorizontal
             data={data?.lowStockVariants}
             xAxisDataKey="variantName"
             yAxisDataKey="inventoryQuantity"
-            lineColor="#a1a1aa"
             colorKeyField="variantName"
             hideTooltip
           />
         </div>
       </ChartStateWrapper>
-    </Container>
+    </ChartCard>
   );
 };
 
 export const BottomSellingProducts = () => {
   const { range } = useIntervalRange();
   const { data, isLoading, isError, error } = useProductAnalytics(range);
-  const topThreeWorstSellingProducts = data?.variantQuantitySold
-    ?.filter((item) => item.quantity > 0)
-    .sort((a, b) => a.quantity - b.quantity)
-    .slice(0, 3);
+  const topThreeWorstSellingProducts = data?.bottomSellingProducts;
 
   return (
-    <Container className="flex flex-col">
-      <div className="flex justify-between">
-        <div>
-          <Text size="large" weight="plus">
-            Bottom-Selling Products
-          </Text>
-          <Text size="xsmall" className="mb-4 text-ui-fg-muted">
-            Worst products by quantity sold in the selected time period
-          </Text>
-        </div>
-
-        <a
+    <ChartCard
+      title="Least-Selling Products"
+      compact
+      className="flex h-full flex-col"
+      contentClassName="flex flex-1 flex-col"
+      action={
+        <AnalyticsAction
           href={withOptionalAnalyticsRange(
             '/app/analytics?tab=products',
             range,
           )}
-        >
-          <Button variant="transparent" className="text-ui-fg-muted text-xs ">
-            View more
-          </Button>
-        </a>
-      </div>
+          label="Open product analytics"
+        />
+      }
+    >
       <ChartStateWrapper
+        loadingVariant="bar-horizontal"
+        stretch
         isLoading={isLoading}
         isError={isError}
         errorMessage={error?.message}
@@ -150,20 +159,24 @@ export const BottomSellingProducts = () => {
           !topThreeWorstSellingProducts ||
           topThreeWorstSellingProducts.length === 0
         }
+        compact
       >
-        <div className="max-w-72 flex-1 text-xs aspect-video">
+        <div
+          className="w-full min-w-0 text-xs"
+          style={{ height: 120, minHeight: 120, flexGrow: 1 }}
+        >
           <BarChart
+            compact
             isHorizontal
             data={topThreeWorstSellingProducts}
             yAxisDataKey="quantity"
-            xAxisDataKey="title"
-            lineColor="#a1a1aa"
-            colorKeyField="title"
+            xAxisDataKey="productTitle"
+            colorKeyField="productTitle"
             hideTooltip
           />
         </div>
       </ChartStateWrapper>
-    </Container>
+    </ChartCard>
   );
 };
 
@@ -173,94 +186,117 @@ export const NewVsReturningCustomers = () => {
   const { data, isLoading, isError, error } = useCustomerAnalytics(range);
 
   return (
-    <Container className="flex flex-col">
-      <div className="flex justify-between">
-        <div>
-          <Text size="large" weight="plus">
-            New vs Returning Customers
-          </Text>
-          <Text size="xsmall" className="mb-4 text-ui-fg-muted">
-            New and returning customers over time in the selected period
-          </Text>
-        </div>
-
-        <a
+    <ChartCard
+      title="New vs Returning Customers"
+      compact
+      className="h-full"
+      action={
+        <AnalyticsAction
           href={withOptionalAnalyticsRange(
             '/app/analytics?tab=customers',
             range,
           )}
-        >
-          <Button variant="transparent" className="text-ui-fg-muted text-xs ">
-            View more
-          </Button>
-        </a>
-      </div>
+          label="Open customer analytics"
+        />
+      }
+    >
       <ChartStateWrapper
+        height={KPI_CONTENT_HEIGHT}
+        loadingVariant="line-multi"
         isLoading={isLoading}
         isError={isError}
         errorMessage={error?.message}
         isEmpty={!data?.customer_count || data.customer_count.length === 0}
+        compact
       >
-        <div className="w-full max-w-72 mx-auto flex-1 aspect-video min-w-60">
+        <div
+          className="h-full w-full min-w-0"
+          style={{ height: KPI_CONTENT_HEIGHT }}
+        >
           <LineChart
+            compact
             data={data?.customer_count}
             xAxisDataKey="name"
             series={[
-              { dataKey: 'new_customers', color: '#82ca9d' },
-              { dataKey: 'returning_customers', color: '#a1a1aa' },
+              {
+                dataKey: 'new_customers',
+                name: 'New customers',
+                color: chartSeriesColors.primary,
+              },
+              {
+                dataKey: 'returning_customers',
+                name: 'Returning customers',
+                color: chartSeriesColors.secondary,
+              },
             ]}
             hideTooltip
           />
         </div>
       </ChartStateWrapper>
-    </Container>
+    </ChartCard>
   );
 };
 
 export const TopCustomerGroupBySales = () => {
   const { range } = useIntervalRange();
   const { data, isLoading, isError, error } = useCustomerAnalytics(range);
+  const topCustomerGroups = (data?.customer_group ?? [])
+    .slice()
+    .sort((a, b) => b.total - a.total)
+    .slice(0, 3);
 
   return (
-    <Container className="flex flex-col">
-      <div className="flex justify-between">
-        <div>
-          <Text size="large" weight="plus">
-            Top Customer Groups by Sales
-          </Text>
-          <Text size="xsmall" className="mb-4 text-ui-fg-muted">
-            Sales breakdown by customer group in the selected period
-          </Text>
-        </div>
-
-        <a
+    <ChartCard
+      title="Top Customer Groups by Sales"
+      compact
+      className="h-full"
+      action={
+        <AnalyticsAction
           href={withOptionalAnalyticsRange(
             '/app/analytics?tab=customers#:~:text=Top%20Customer%20Groups%20by%20Sales',
             range,
           )}
-        >
-          <Button variant="transparent" className="text-ui-fg-muted text-xs ">
-            View more
-          </Button>
-        </a>
-      </div>
+          label="Open customer group analytics"
+        />
+      }
+    >
       <ChartStateWrapper
+        height={KPI_CONTENT_HEIGHT}
+        loadingVariant="bar-horizontal"
         isLoading={isLoading}
         isError={isError}
         errorMessage={error?.message}
-        isEmpty={!data?.customer_group || data.customer_group.length === 0}
+        isEmpty={topCustomerGroups.length === 0}
+        compact
       >
-        <div className="w-full max-w-72 mx-auto flex-1 aspect-video min-w-60">
+        <div
+          className="h-full w-full min-w-0"
+          style={{ height: KPI_CONTENT_HEIGHT }}
+        >
           <BarChart
-            data={data?.customer_group ?? []}
+            compact
+            data={topCustomerGroups}
             xAxisDataKey="name"
             yAxisDataKey="total"
-            lineColor="#a1a1aa"
+            isHorizontal
+            yAxisTickFormatter={(value) =>
+              new Intl.NumberFormat(undefined, {
+                style: 'currency',
+                currency: data?.currency_code || 'EUR',
+                maximumFractionDigits: 0,
+              }).format(
+                typeof value === 'number'
+                  ? value
+                  : typeof value === 'string'
+                    ? Number(value)
+                    : 0,
+              )
+            }
             hideTooltip
           />
         </div>
       </ChartStateWrapper>
-    </Container>
+    </ChartCard>
   );
 };
 
@@ -294,41 +330,39 @@ export const AverageSalesPerCustomer = () => {
   });
 
   return (
-    <Container className="flex flex-col">
-      <div className="flex justify-between">
-        <div>
-          <Text size="large" weight="plus">
-            Average Sales per Customer
-          </Text>
-          <Text size="xsmall" className="mb-4 text-ui-fg-muted">
-            Average sales per customer over time in the selected period
-          </Text>
-        </div>
-        <a
+    <ChartCard
+      title="Average Sales per Customer"
+      compact
+      className="h-full"
+      action={
+        <AnalyticsAction
           href={withOptionalAnalyticsRange(
             '/app/analytics#:~:text=Sales%20Over%20Time',
             range,
           )}
-        >
-          <Button variant="transparent" className="text-ui-fg-muted text-xs">
-            View more
-          </Button>
-        </a>
-      </div>
+          label="Open sales analytics"
+        />
+      }
+    >
       <ChartStateWrapper
+        height={KPI_CONTENT_HEIGHT}
         isLoading={ordersQuery.isLoading || customersQuery.isLoading}
         isError={ordersQuery.isError || customersQuery.isError}
         errorMessage={
           ordersQuery.error?.message || customersQuery.error?.message
         }
         isEmpty={averageSalesPerCustomerTimeline.length === 0}
+        compact
       >
-        <div className="w-full max-w-72 mx-auto flex-1 aspect-video min-w-60">
+        <div
+          className="h-full w-full min-w-0"
+          style={{ height: KPI_CONTENT_HEIGHT }}
+        >
           <LineChart
+            compact
             data={averageSalesPerCustomerTimeline}
             xAxisDataKey="name"
             yAxisDataKey="value"
-            lineColor="#a1a1aa"
             yAxisTickFormatter={(value) =>
               new Intl.NumberFormat(undefined, {
                 style: 'currency',
@@ -346,6 +380,6 @@ export const AverageSalesPerCustomer = () => {
           />
         </div>
       </ChartStateWrapper>
-    </Container>
+    </ChartCard>
   );
 };

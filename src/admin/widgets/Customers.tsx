@@ -14,10 +14,18 @@ const CustomerWidget = () => {
         <SelectInterval />
       </div>
 
-      <div className="flex gap-4 flex-col lg:flex-row">
-        <NewVsReturningCustomers />
-        <TopCustomerGroupBySales />
-        <AverageSalesPerCustomer />
+      <div className="overflow-x-auto snap-x snap-mandatory pb-2 xl:overflow-visible xl:snap-none xl:pb-0">
+        <div className="flex min-w-[61rem] items-stretch gap-4 xl:min-w-0">
+          <div className="flex min-w-[19rem] flex-1 snap-start xl:min-w-0">
+            <NewVsReturningCustomers />
+          </div>
+          <div className="flex min-w-[19rem] flex-1 snap-start xl:min-w-0">
+            <TopCustomerGroupBySales />
+          </div>
+          <div className="flex min-w-[19rem] flex-1 snap-start xl:min-w-0">
+            <AverageSalesPerCustomer />
+          </div>
+        </div>
       </div>
     </IntervalRangeContextProvider>
   );

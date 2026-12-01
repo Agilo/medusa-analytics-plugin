@@ -9,8 +9,11 @@ import {
 
 import { useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
+import { ChartCard } from './ChartCard';
 
 type CustomersTableProps = {
+  title: string;
+  description: string;
   customers: {
     customer_id: string;
     name: string;
@@ -29,6 +32,8 @@ const columnHelper =
 const PAGE_SIZE = 10;
 
 export const CustomersTable: React.FC<CustomersTableProps> = ({
+  title,
+  description,
   customers,
   currencyCode,
 }) => {
@@ -148,7 +153,10 @@ export const CustomersTable: React.FC<CustomersTableProps> = ({
     rowCount: customers.length,
     search: {
       state: search,
-      onSearchChange: setSearch,
+      onSearchChange: (value) => {
+        setSearch(value);
+        setPagination((current) => ({ ...current, pageIndex: 0 }));
+      },
     },
     pagination: {
       state: pagination,
@@ -156,7 +164,10 @@ export const CustomersTable: React.FC<CustomersTableProps> = ({
     },
     sorting: {
       state: sorting,
-      onSortingChange: setSorting,
+      onSortingChange: (value) => {
+        setSorting(value);
+        setPagination((current) => ({ ...current, pageIndex: 0 }));
+      },
     },
     onRowClick: (_, row) => {
       // @ts-expect-error
@@ -166,21 +177,35 @@ export const CustomersTable: React.FC<CustomersTableProps> = ({
 
   return (
     <DataTable instance={table}>
-      <div className="flex items-center justify-end gap-2 mb-4">
-        <DataTable.Search placeholder="Search..." />
-        <DataTable.SortingMenu />
-      </div>
-      <DataTable.Table
-        emptyState={{
-          filtered: {
-            heading: 'No customers found',
-          },
-          empty: {
-            heading: 'No customers available',
-          },
-        }}
-      />
-      {customers.length > PAGE_SIZE && <DataTable.Pagination />}
+      <ChartCard
+        title={title}
+        description={description}
+        flushContent
+        contentClassName="[&>div>div]:border-y-0"
+        action={
+          <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:w-[320px]">
+            <DataTable.Search
+              className="w-full min-w-0"
+              placeholder="Search customers..."
+            />
+            <DataTable.SortingMenu />
+          </div>
+        }
+      >
+        <DataTable.Table
+          emptyState={{
+            filtered: {
+              heading: 'No customers found',
+              description: 'Try a different customer name or email.',
+            },
+            empty: {
+              heading: 'No customers available',
+              description: 'Customers with activity in this period will appear here.',
+            },
+          }}
+        />
+        {customers.length > PAGE_SIZE && <DataTable.Pagination />}
+      </ChartCard>
     </DataTable>
   );
 };

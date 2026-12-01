@@ -139,3 +139,46 @@ describe('date utils', () => {
     });
   });
 });
+
+describe('comparison periods', () => {
+  const { calculateDateRangeMethod } = require('../../src/utils/orders');
+  const { differenceInCalendarDays, format } = require('date-fns');
+
+  afterEach(() => jest.useRealTimers());
+
+  it('compares the elapsed part of this month with the same number of preceding days', () => {
+    jest.useFakeTimers().setSystemTime(new Date(2024, 2, 5, 12));
+    const { current, previous, days } = calculateDateRangeMethod['this-month']({
+      preset: 'this-month',
+    });
+    expect(days).toBe(5);
+    expect(format(current.end, 'yyyy-MM-dd')).toBe('2024-03-05');
+    expect(format(previous.start, 'yyyy-MM-dd')).toBe('2024-02-25');
+    expect(format(previous.end, 'yyyy-MM-dd')).toBe('2024-02-29');
+  });
+
+  it('keeps adjacent periods equal across different month lengths', () => {
+    jest.useFakeTimers().setSystemTime(new Date(2024, 2, 15, 12));
+    const { current, previous, days } = calculateDateRangeMethod['last-month']({
+      preset: 'last-month',
+    });
+    expect(days).toBe(29);
+    expect(differenceInCalendarDays(previous.end, previous.start) + 1).toBe(
+      days,
+    );
+    expect(differenceInCalendarDays(current.start, previous.end)).toBe(1);
+  });
+
+  it('parses custom calendar dates without shifting the current range', () => {
+    const { current, previous, days } = calculateDateRangeMethod.custom({
+      preset: 'custom',
+      date_from: '2024-03-01',
+      date_to: '2024-03-31',
+    });
+    expect(format(current.start, 'yyyy-MM-dd')).toBe('2024-03-01');
+    expect(format(current.end, 'yyyy-MM-dd')).toBe('2024-03-31');
+    expect(differenceInCalendarDays(previous.end, previous.start) + 1).toBe(
+      days,
+    );
+  });
+});

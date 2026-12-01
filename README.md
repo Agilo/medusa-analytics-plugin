@@ -24,7 +24,7 @@ The Medusa Analytics Plugin is a lightweight analytics extension for the Medusa 
 ## Features
 
 - **Date Range Picker** with presets: This Month, Last Month, Last 3 Months, Custom Range (applies to all analytics)
-- **Tabbed Interface**: Switch between Orders and Products analytics
+- **Tabbed Interface**: Switch between Orders, Products, and Customers analytics
 - **Charts & KPIs**:
   - **Orders Tab**:
     - Total Orders (KPI)
@@ -34,9 +34,13 @@ The Medusa Analytics Plugin is a lightweight analytics extension for the Medusa 
     - Top Regions by Sales (Bar Chart)
     - Order Status Breakdown (Pie Chart)
   - **Products Tab**:
-    - Top-Selling Products (Bar Chart)
+    - Top-Selling Products by variant (Stacked Bar Chart)
     - Out-of-Stock Variants (Table)
     - Low Stock Variants (Table)
+  - **Customers Tab**:
+    - Total, new, and returning customer KPIs
+    - New vs. Returning Customers (Chart)
+    - Top Customers by Sales (Table)
 
 ### Widgets
 
@@ -49,8 +53,8 @@ The plugin also injects analytics widgets directly into existing admin list page
 
 - **Products Widget** — appears at the top of the Products list page (`product.list.before` zone):
   - Top-Selling Products (Bar Chart)
-  - Low Stock Variants (Table)
-  - Bottom-Selling Products (Bar Chart)
+  - Low Stock Variants (Bar Chart)
+  - Least-Selling Products (Bar Chart)
 
 - **Customers Widget** — appears at the top of the Customers list page (`customer.list.before` zone):
   - New vs. Returning Customers (Chart)
@@ -58,6 +62,34 @@ The plugin also injects analytics widgets directly into existing admin list page
   - Average Sales per Customer (Chart)
 
 Each widget includes its own interval selector (This Month, Last Month, Last 3 Months, Custom Range) for quick filtering.
+
+## Screenshots
+
+GitHub switches each image to match the viewer’s color scheme.
+
+### Orders analytics
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/analytics-orders-plugin-dark.png"><img src="docs/screenshots/analytics-orders-plugin-light.png" alt="Orders analytics"></picture>
+
+### Products analytics
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/analytics-products-plugin-dark.png"><img src="docs/screenshots/analytics-products-plugin-light.png" alt="Products analytics"></picture>
+
+### Customers analytics
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/analytics-customers-plugin-dark.png"><img src="docs/screenshots/analytics-customers-plugin-light.png" alt="Customers analytics"></picture>
+
+### Orders widgets
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/widget-orders-plugin-dark.png"><img src="docs/screenshots/widget-orders-plugin-light.png" alt="Orders widgets"></picture>
+
+### Products widgets
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/widget-products-plugin-dark.png"><img src="docs/screenshots/widget-products-plugin-light.png" alt="Products widgets"></picture>
+
+### Customers widgets
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/widget-customers-plugin-dark.png"><img src="docs/screenshots/widget-customers-plugin-light.png" alt="Customers widgets"></picture>
 
 ## Getting Started
 

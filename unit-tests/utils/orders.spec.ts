@@ -2,7 +2,9 @@ import {
   getAllDateGroupingKeys,
   getDateGroupingKey,
   getWeekRangeKeyForDate,
+  adminOrdersListQuerySchema,
 } from '../../src/utils/orders';
+import { differenceInUtcDays, formatDateOnly } from '../../src/utils/dates';
 
 describe('date utils', () => {
   describe('getWeekRangeKeyForDate', () => {
@@ -137,5 +139,58 @@ describe('date utils', () => {
         expect(r).toBe(expectResult[i]);
       });
     });
+  });
+});
+
+describe('adminOrdersListQuerySchema date validation', () => {
+  it.each(['2024-13-01', '2024-02-30', '01-03-2024', '2024-03-01T00:00:00Z'])(
+    'rejects date_from=%p',
+    (date_from) => {
+      expect(
+        adminOrdersListQuerySchema.safeParse({
+          preset: 'custom',
+          date_from,
+          date_to: '2024-03-31',
+        }).success,
+      ).toBe(false);
+    },
+  );
+});
+
+describe('comparison periods', () => {
+  const { calculateDateRangeMethod } = require('../../src/utils/orders');
+
+  afterEach(() => jest.useRealTimers());
+
+  it('compares the elapsed part of this month with the same number of preceding days', () => {
+    jest.useFakeTimers().setSystemTime(new Date('2024-03-05T12:00:00Z'));
+    const { current, previous, days } = calculateDateRangeMethod['this-month']({
+      preset: 'this-month',
+    });
+    expect(days).toBe(5);
+    expect(formatDateOnly(current.end)).toBe('2024-03-05');
+    expect(formatDateOnly(previous.start)).toBe('2024-02-25');
+    expect(formatDateOnly(previous.end)).toBe('2024-02-29');
+  });
+
+  it('keeps adjacent periods equal across different month lengths', () => {
+    jest.useFakeTimers().setSystemTime(new Date('2024-03-15T12:00:00Z'));
+    const { current, previous, days } = calculateDateRangeMethod['last-month']({
+      preset: 'last-month',
+    });
+    expect(days).toBe(29);
+    expect(differenceInUtcDays(previous.end, previous.start) + 1).toBe(days);
+    expect(differenceInUtcDays(current.start, previous.end)).toBe(1);
+  });
+
+  it('parses custom calendar dates without shifting the current range', () => {
+    const { current, previous, days } = calculateDateRangeMethod.custom({
+      preset: 'custom',
+      date_from: '2024-03-01',
+      date_to: '2024-03-31',
+    });
+    expect(formatDateOnly(current.start)).toBe('2024-03-01');
+    expect(formatDateOnly(current.end)).toBe('2024-03-31');
+    expect(differenceInUtcDays(previous.end, previous.start) + 1).toBe(days);
   });
 });

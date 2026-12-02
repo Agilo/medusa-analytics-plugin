@@ -12,6 +12,11 @@ import {
 import { useDarkMode } from '../hooks/use-dark-mode';
 import { generateColorsForData } from '../lib/utils';
 import { ValueType } from 'recharts/types/component/DefaultTooltipContent';
+import {
+  chartSeriesColors,
+  chartTooltipStyle,
+  getChartTheme,
+} from './chart-theme';
 
 type BarChartProps<T extends Record<string, unknown>> = {
   data: T[] | undefined;
@@ -23,82 +28,85 @@ type BarChartProps<T extends Record<string, unknown>> = {
   useStableColors?: boolean;
   colorKeyField?: keyof T;
   hideTooltip?: boolean;
+  compact?: boolean;
 };
+
+const axisStyle = (color: string, compact = false) => ({
+  fill: color,
+  fontSize: compact ? 9 : 11,
+  fontFamily: 'inherit',
+});
 
 export const BarChart = <T extends Record<string, unknown>>({
   data,
   xAxisDataKey,
   yAxisDataKey,
-  lineColor = '#3B82F6',
+  lineColor = chartSeriesColors.primary,
   yAxisTickFormatter,
   useStableColors = false,
   colorKeyField,
   isHorizontal = false,
   hideTooltip = false,
+  compact = false,
 }: BarChartProps<T>) => {
   const isDark = useDarkMode();
-
-  // Generate stable colors if requested
+  const theme = getChartTheme();
+  const tooltipStyle = chartTooltipStyle();
+  const categoryTick = (value: string) =>
+    value.length > 22 ? `${value.slice(0, 20)}…` : value;
   const colors = React.useMemo(() => {
-    if (!useStableColors || !data || !colorKeyField) {
-      return [];
-    }
-    return generateColorsForData(data, colorKeyField, 70, isDark ? 60 : 50);
+    if (!useStableColors || !data || !colorKeyField) return [];
+    return generateColorsForData(data, colorKeyField, 46, isDark ? 64 : 45);
   }, [data, useStableColors, colorKeyField, isDark]);
 
   return (
-    <ResponsiveContainer aspect={16 / 9}>
+    <ResponsiveContainer width="100%" height="100%">
       <RechartsBarChart
         data={data}
-        margin={{ left: 20 }}
+        margin={{ top: compact ? 4 : 8, right: 8, bottom: 2, left: 0 }}
         layout={isHorizontal ? 'vertical' : 'horizontal'}
       >
         <CartesianGrid
-          strokeDasharray="3 3"
-          stroke={isDark ? '#374151' : '#E5E7EB'}
+          horizontal={!isHorizontal}
+          vertical={isHorizontal}
+          strokeDasharray="2 4"
+          stroke={theme.grid}
         />
         <XAxis
           type={isHorizontal ? 'number' : 'category'}
+          height={compact ? 20 : 30}
           dataKey={!isHorizontal ? String(xAxisDataKey) : undefined}
-          tick={{ fill: isDark ? '#D1D5DB' : '#6B7280' }}
-          axisLine={{ stroke: isDark ? '#4B5563' : '#D1D5DB' }}
-          tickLine={{ stroke: isDark ? '#4B5563' : '#D1D5DB' }}
-          tickMargin={10}
+          tickFormatter={isHorizontal ? yAxisTickFormatter : undefined}
+          tick={axisStyle(theme.tick, compact)}
+          axisLine={compact ? false : { stroke: theme.axis }}
+          tickLine={false}
+          tickMargin={compact ? 3 : 8}
+          minTickGap={compact ? 20 : 16}
         />
         <YAxis
           type={isHorizontal ? 'category' : 'number'}
           dataKey={isHorizontal ? String(xAxisDataKey) : undefined}
-          tickFormatter={yAxisTickFormatter}
+          tickFormatter={isHorizontal ? categoryTick : yAxisTickFormatter}
           allowDecimals={false}
-          tick={{ fill: isDark ? '#D1D5DB' : '#6B7280' }}
-          axisLine={{ stroke: isDark ? '#4B5563' : '#D1D5DB' }}
-          tickLine={{ stroke: isDark ? '#4B5563' : '#D1D5DB' }}
+          tick={axisStyle(theme.tick, compact)}
+          tickCount={compact && !isHorizontal ? 3 : undefined}
+          axisLine={false}
+          tickLine={false}
+          width={isHorizontal ? (compact ? 88 : 160) : compact ? 32 : 44}
         />
         {!hideTooltip && (
           <Tooltip
-            cursor={{
-              fill: isDark
-                ? 'rgba(55, 65, 81, 0.2)'
-                : 'rgba(243, 244, 246, 0.5)',
-            }}
+            cursor={{ fill: theme.cursor }}
             formatter={yAxisTickFormatter ? yAxisTickFormatter : undefined}
-            contentStyle={{
-              backgroundColor: isDark ? '#1F2937' : '#FFFFFF',
-              border: `1px solid ${isDark ? '#374151' : '#E5E7EB'}`,
-              borderRadius: '0.5rem',
-              color: isDark ? '#F9FAFB' : '#111827',
-              boxShadow: isDark
-                ? '0 4px 6px -1px rgba(0, 0, 0, 0.3)'
-                : '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-            }}
-            labelStyle={{
-              color: isDark ? '#F9FAFB' : '#111827',
-              fontWeight: '500',
-              marginBottom: '4px',
-            }}
+            {...tooltipStyle}
           />
         )}
-        <Bar dataKey={String(yAxisDataKey)} fill={lineColor}>
+        <Bar
+          dataKey={String(yAxisDataKey)}
+          fill={lineColor}
+          radius={isHorizontal ? [0, 3, 3, 0] : [3, 3, 0, 0]}
+          maxBarSize={isHorizontal ? 20 : 34}
+        >
           {useStableColors && colors.length > 0
             ? data?.map((_, index) => (
                 <Cell key={`cell-${index}`} fill={colors[index]} />

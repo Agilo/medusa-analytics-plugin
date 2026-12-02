@@ -1,4 +1,4 @@
-import React from 'react';
+import { format, isValid, parseISO } from 'date-fns';
 import {
   BarChart as RechartsBarChart,
   Bar,
@@ -6,20 +6,24 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
+  Legend,
   ResponsiveContainer,
 } from 'recharts';
-import { useDarkMode } from '../hooks/use-dark-mode';
-import { generateColorsForData } from '../lib/utils';
 import { ValueType } from 'recharts/types/component/DefaultTooltipContent';
+import {
+  chartSeriesPalette,
+  chartTooltipStyle,
+  getChartTheme,
+} from './chart-theme';
 
 type StackedBarChartProps<T extends Record<string, unknown>> = {
   data: T[] | undefined;
   xAxisDataKey: keyof T;
-  lineColor?: string;
   yAxisTickFormatter?: (value: ValueType | undefined) => string;
-  useStableColors?: boolean;
-  colorKeyField?: keyof T;
   dataKeys: (keyof T)[];
+  isHorizontal?: boolean;
+  seriesNames?: Record<string, string>;
+  seriesColors?: string[];
   hideTooltip?: boolean;
 };
 
@@ -27,77 +31,144 @@ export const StackedBarChart = <T extends Record<string, unknown>>({
   data,
   xAxisDataKey,
   yAxisTickFormatter,
-  useStableColors = false,
-  colorKeyField,
   dataKeys,
+  isHorizontal = false,
+  seriesNames,
+  seriesColors = chartSeriesPalette,
   hideTooltip = false,
 }: StackedBarChartProps<T>) => {
-  const isDark = useDarkMode();
-
-  // Generate stable colors if requested
-  const colors = React.useMemo(() => {
-    if (!useStableColors || !data || !colorKeyField) {
-      return [];
-    }
-    return generateColorsForData(data, colorKeyField, 70, isDark ? 60 : 50);
-  }, [data, useStableColors, colorKeyField, isDark]);
-
+  const theme = getChartTheme();
+  const tooltipStyle = chartTooltipStyle();
+  const formatDateTick = (value: string) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+    const date = parseISO(value);
+    return isValid(date) ? format(date, 'MMM d') : value;
+  };
   return (
-    <ResponsiveContainer aspect={16 / 9}>
-      <RechartsBarChart data={data} margin={{ left: 20 }}>
-        <CartesianGrid
-          strokeDasharray="3 3"
-          stroke={isDark ? '#374151' : '#E5E7EB'}
-        />
-        <XAxis
-          dataKey={String(xAxisDataKey)}
-          tick={{ fill: isDark ? '#D1D5DB' : '#6B7280' }}
-          axisLine={{ stroke: isDark ? '#4B5563' : '#D1D5DB' }}
-          tickLine={{ stroke: isDark ? '#4B5563' : '#D1D5DB' }}
-          tickMargin={10}
-        />
-        <YAxis
-          tickFormatter={yAxisTickFormatter}
-          allowDecimals={false}
-          tick={{ fill: isDark ? '#D1D5DB' : '#6B7280' }}
-          axisLine={{ stroke: isDark ? '#4B5563' : '#D1D5DB' }}
-          tickLine={{ stroke: isDark ? '#4B5563' : '#D1D5DB' }}
-        />
-        {!hideTooltip && (
-          <Tooltip
-            cursor={{
-              fill: isDark
-                ? 'rgba(55, 65, 81, 0.2)'
-                : 'rgba(243, 244, 246, 0.5)',
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+      <div style={{ flex: '1 1 0%', minHeight: 0 }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <RechartsBarChart
+            data={data}
+            layout={isHorizontal ? 'vertical' : 'horizontal'}
+            margin={{
+              top: 8,
+              right: 12,
+              bottom: isHorizontal ? 4 : 2,
+              left: 0,
             }}
-            formatter={yAxisTickFormatter ? yAxisTickFormatter : undefined}
-            contentStyle={{
-              backgroundColor: isDark ? '#1F2937' : '#FFFFFF',
-              border: `1px solid ${isDark ? '#374151' : '#E5E7EB'}`,
-              borderRadius: '0.5rem',
-              color: isDark ? '#F9FAFB' : '#111827',
-              boxShadow: isDark
-                ? '0 4px 6px -1px rgba(0, 0, 0, 0.3)'
-                : '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-            }}
-            labelStyle={{
-              color: isDark ? '#F9FAFB' : '#111827',
-              fontWeight: '500',
-              marginBottom: '4px',
-            }}
-          />
-        )}
-        {dataKeys?.map((key, index) => (
-          <Bar
-            key={String(key)}
-            dataKey={String(key)}
-            stackId="a"
-            fill={
-              useStableColors && colors.length > 0 ? colors[index] : '#3B82F6'
-            }
-          />
-        ))}
-      </RechartsBarChart>
-    </ResponsiveContainer>
+          >
+            <CartesianGrid
+              horizontal={!isHorizontal}
+              vertical={isHorizontal}
+              strokeDasharray="2 4"
+              stroke={theme.grid}
+            />
+            <XAxis
+              type={isHorizontal ? 'number' : 'category'}
+              dataKey={!isHorizontal ? String(xAxisDataKey) : undefined}
+              tick={{ fill: theme.tick, fontSize: 11, fontFamily: 'inherit' }}
+              tickFormatter={
+                isHorizontal
+                  ? yAxisTickFormatter
+                  : (value) => formatDateTick(String(value))
+              }
+              axisLine={{ stroke: theme.axis }}
+              tickLine={false}
+              tickMargin={isHorizontal ? 6 : 8}
+              minTickGap={16}
+            />
+            <YAxis
+              type={isHorizontal ? 'category' : 'number'}
+              dataKey={isHorizontal ? String(xAxisDataKey) : undefined}
+              tickFormatter={isHorizontal ? undefined : yAxisTickFormatter}
+              allowDecimals={false}
+              tick={{ fill: theme.tick, fontSize: 11, fontFamily: 'inherit' }}
+              axisLine={false}
+              tickLine={false}
+              width={isHorizontal ? 136 : 44}
+            />
+            {!hideTooltip && (
+              <Tooltip
+                cursor={{ fill: theme.cursor }}
+                formatter={(value, name) => [
+                  yAxisTickFormatter ? yAxisTickFormatter(value) : value,
+                  seriesNames?.[String(name)] ||
+                    String(name).replace(/_/g, ' '),
+                ]}
+                {...tooltipStyle}
+              />
+            )}
+            {!isHorizontal && (
+              <Legend
+                verticalAlign="bottom"
+                height={24}
+                iconType="circle"
+                formatter={(value) =>
+                  seriesNames?.[String(value)] ||
+                  String(value).replace(/_/g, ' ')
+                }
+                wrapperStyle={{
+                  color: theme.tick,
+                  fontSize: 11,
+                  paddingTop: 4,
+                }}
+              />
+            )}
+            {dataKeys.map((key, index) => (
+              <Bar
+                key={String(key)}
+                dataKey={String(key)}
+                stackId="analytics"
+                fill={seriesColors[index % seriesColors.length]}
+                radius={
+                  index === dataKeys.length - 1
+                    ? isHorizontal
+                      ? [0, 3, 3, 0]
+                      : [3, 3, 0, 0]
+                    : 0
+                }
+                maxBarSize={isHorizontal ? 30 : 34}
+              />
+            ))}
+          </RechartsBarChart>
+        </ResponsiveContainer>
+      </div>
+      {isHorizontal && (
+        <div
+          aria-label="Chart series"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'center',
+            gap: '4px 12px',
+            maxHeight: 72,
+            overflowY: 'auto',
+            flexShrink: 0,
+            paddingTop: 4,
+            color: theme.tick,
+            fontSize: 11,
+          }}
+        >
+          {dataKeys.map((key, index) => (
+            <span
+              key={String(key)}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+            >
+              <span
+                aria-hidden="true"
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: '50%',
+                  backgroundColor: seriesColors[index % seriesColors.length],
+                }}
+              />
+              {seriesNames?.[String(key)] || String(key).replace(/_/g, ' ')}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
   );
 };

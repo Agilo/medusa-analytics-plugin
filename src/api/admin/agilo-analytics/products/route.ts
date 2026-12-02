@@ -5,21 +5,22 @@ import {
   MedusaError,
   Modules,
 } from '@medusajs/framework/utils';
-import { z } from 'zod';
+import {
+  dateOnlyRangeSchema,
+  formatZodIssues,
+  ANALYTICS_EXCLUDED_ORDER_STATUSES,
+} from '../../../../utils/orders';
 
 const DEFAULT_THRESHOLD = 5;
 
-export const adminProductAnalyticsQuerySchema = z.object({
-  date_from: z.string(),
-  date_to: z.string(),
-});
+export const adminProductAnalyticsQuerySchema = dateOnlyRangeSchema;
 
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const result = adminProductAnalyticsQuerySchema.safeParse(req.query);
   if (!result.success) {
     throw new MedusaError(
       MedusaError.Types.INVALID_DATA,
-      result.error.issues.map((err) => err.message).join(', '),
+      formatZodIssues(result.error),
     );
   }
   const validatedQuery = result.data;
@@ -59,29 +60,77 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
         $gte: validatedQuery.date_from + 'T00:00:00Z',
         $lte: validatedQuery.date_to + 'T23:59:59.999Z',
       },
-      status: { $nin: ['draft'] },
+      status: { $nin: [...ANALYTICS_EXCLUDED_ORDER_STATUSES] },
     },
   })) as { data: OrderDTO[] };
 
-  let variantQuantitySold: Record<string, { title: string; quantity: number }> =
-    {};
-
-  orders.forEach((o) => {
-    o.items?.forEach((i) => {
-      if (i?.variant_id) {
-        if (!variantQuantitySold[i?.variant_id]) {
-          variantQuantitySold[i?.variant_id] = {
-            title: i.product_title + ' ' + i.variant_title,
-            quantity: 0,
-          };
+  const { variantQuantitySold, productQuantitySold } = orders
+    .flatMap((order) => order.items ?? [])
+    .reduce(
+      (analytics, item) => {
+        if (!item?.variant_id) {
+          return analytics;
         }
-        variantQuantitySold[i.variant_id].quantity += i.quantity;
-      }
-    });
-  });
 
-  const sortedVariantQuantitySold = Object.values(variantQuantitySold)
-    .map(({ title, quantity }) => ({ title, quantity }))
+        const variantId = item.variant_id;
+        const productKey =
+          item.product_id || item.product_title || 'unknown-product';
+        const variantTitle = item.variant_title || 'Unknown variant';
+
+        analytics.variantQuantitySold[variantId] ??= {
+          title: `${item.product_title} ${item.variant_title}`,
+          quantity: 0,
+        };
+        analytics.variantQuantitySold[variantId].quantity += item.quantity;
+
+        analytics.productQuantitySold[productKey] ??= {
+          productId: item.product_id || productKey,
+          productTitle: item.product_title || 'Unknown product',
+          quantity: 0,
+          variants: {},
+        };
+        analytics.productQuantitySold[productKey].variants[variantId] ??= {
+          id: variantId,
+          title: variantTitle,
+          quantity: 0,
+        };
+        analytics.productQuantitySold[productKey].quantity += item.quantity;
+        analytics.productQuantitySold[productKey].variants[
+          variantId
+        ].quantity += item.quantity;
+
+        return analytics;
+      },
+      {
+        variantQuantitySold: {} as Record<
+          string,
+          { title: string; quantity: number }
+        >,
+        productQuantitySold: {} as Record<
+          string,
+          {
+            productId: string;
+            productTitle: string;
+            quantity: number;
+            variants: Record<
+              string,
+              { id: string; title: string; quantity: number }
+            >;
+          }
+        >,
+      },
+    );
+
+  const sortedVariantQuantitySold = Object.values(variantQuantitySold).sort(
+    (a, b) => b.quantity - a.quantity,
+  );
+  const sortedProductQuantitySold = Object.values(productQuantitySold)
+    .map((product) => ({
+      ...product,
+      variants: Object.values(product.variants).sort(
+        (a, b) => b.quantity - a.quantity,
+      ),
+    }))
     .sort((a, b) => b.quantity - a.quantity);
 
   const inventoryLevel = await inventoryService.listInventoryLevels(
@@ -105,41 +154,40 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     { select: ['id', 'title', 'sku', 'product_id'] },
   );
 
-  const quantityByItemId: Record<string, number> = {};
-  inventoryLevel.forEach((level) => {
-    quantityByItemId[level?.inventory_item_id] = level.stocked_quantity;
-  });
+  const quantityByItemId = Object.fromEntries(
+    inventoryLevel.map(({ inventory_item_id, stocked_quantity }) => [
+      inventory_item_id,
+      stocked_quantity,
+    ]),
+  );
+  const quantityBySku = Object.fromEntries(
+    inventoryItems
+      .filter((item) => item.sku)
+      .map((item) => [item.sku!, quantityByItemId[item.id]]),
+  );
 
-  const quantityBySku: Record<string, number> = {};
-  inventoryItems.forEach((item) => {
-    if (item.sku) {
-      quantityBySku[item.sku] = quantityByItemId[item.id];
-    }
-  });
-
-  const lowStockVariants: {
-    sku: string;
-    variantName: string;
-    inventoryQuantity: number;
-    variantId: string;
-    productId: string;
-  }[] = [];
-
-  productVariants.forEach((variant) => {
-    if (variant.sku) {
-      lowStockVariants.push({
-        sku: variant.sku,
-        inventoryQuantity: quantityBySku[variant.sku],
-        variantName: variant.title,
-        productId: variant.product_id || '',
-        variantId: variant.id,
-      });
-    }
-  });
+  const lowStockVariants = productVariants.flatMap((variant) =>
+    variant.sku
+      ? [
+          {
+            sku: variant.sku,
+            inventoryQuantity: quantityBySku[variant.sku],
+            variantName: variant.title,
+            productId: variant.product_id || '',
+            variantId: variant.id,
+          },
+        ]
+      : [],
+  );
 
   res.json({
     lowStockVariants,
     variantQuantitySold: sortedVariantQuantitySold.slice(0, 10),
+    productQuantitySold: sortedProductQuantitySold.slice(0, 10),
+    bottomSellingProducts: sortedProductQuantitySold
+      .filter((product) => product.quantity > 0)
+      .slice(-3)
+      .reverse(),
   } satisfies ProductAnalyticsResponse);
 }
 
@@ -154,5 +202,16 @@ export type ProductAnalyticsResponse = {
   variantQuantitySold: {
     title: string;
     quantity: number;
+  }[];
+  bottomSellingProducts: ProductAnalyticsResponse['productQuantitySold'];
+  productQuantitySold: {
+    productId: string;
+    productTitle: string;
+    quantity: number;
+    variants: {
+      id: string;
+      title: string;
+      quantity: number;
+    }[];
   }[];
 };

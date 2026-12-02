@@ -3,89 +3,82 @@ import { CustomerDTO, OrderDTO } from '@medusajs/framework/types';
 import {
   ContainerRegistrationKeys,
   MedusaError,
-  Modules,
   BigNumber,
 } from '@medusajs/framework/utils';
-import { format } from 'date-fns';
-import { z } from 'zod';
-
 import {
   calculateDateRangeMethod,
+  comparisonDateRangeSchema,
+  formatZodIssues,
   getAllDateGroupingKeys,
   getDateGroupingKey,
+  getPercentChange,
+  ANALYTICS_EXCLUDED_ORDER_STATUSES,
+  DEFAULT_DATE_COMPARISON,
 } from '../../../../utils/orders';
-import { DateTime } from 'luxon';
+import { formatDateOnly } from '../../../../utils/dates';
+import {
+  createStoreCurrencyConverter,
+  getStoreCurrencyAndRates,
+} from '../../../../utils/currency';
 
-export const adminCustomerAnalyticsQuerySchema = z.object({
-  date_from: z.string(),
-  date_to: z.string(),
-});
-
-const DEFAULT_CURRENCY = 'EUR';
+export const adminCustomerAnalyticsQuerySchema = comparisonDateRangeSchema;
 
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const result = adminCustomerAnalyticsQuerySchema.safeParse(req.query);
-  const query = req.scope.resolve(ContainerRegistrationKeys.QUERY);
-  const storeModuleService = req.scope.resolve(Modules.STORE);
-  const cacheModuleService = req.scope.resolve(Modules.CACHE);
-  const stores = await storeModuleService.listStores(
-    {},
-    { relations: ['supported_currencies'] },
-  );
-
-  const store = stores?.[0];
-  const currencyCode =
-    store?.supported_currencies
-      ?.find((c) => c.is_default)
-      ?.currency_code?.toUpperCase() || DEFAULT_CURRENCY;
-
-  const cacheKey = `exchange_rates_${currencyCode}`;
-
-  let exchangeRates: { rates: Record<string, any> } | null =
-    await cacheModuleService.get(cacheKey);
-
-  if (!exchangeRates) {
-    const response = await fetch(
-      `https://api.frankfurter.dev/v1/latest?base=${currencyCode}`,
-    );
-    exchangeRates = await response.json();
-
-    const now = DateTime.now().setZone('Europe/Berlin');
-    let expireAt = now.set({ hour: 16, minute: 0, second: 0, millisecond: 0 });
-    if (now >= expireAt) {
-      expireAt = expireAt.plus({ days: 1 });
-    }
-
-    const ttl = Math.floor(expireAt.diff(now, 'seconds').seconds);
-
-    await cacheModuleService.set(cacheKey, exchangeRates, ttl);
-  }
-
   if (!result.success) {
     throw new MedusaError(
       MedusaError.Types.INVALID_DATA,
-      result.error.issues.map((err) => err.message).join(', '),
+      formatZodIssues(result.error),
     );
   }
-  const { data: orders } = (await query.graph({
-    entity: 'order',
-    fields: [
-      'id',
-      'created_at',
-      'customer.*',
-      'customer.orders.*',
-      'currency_code',
-      'customer.groups.*',
-      'total',
-    ],
-    filters: {
-      created_at: {
-        $gte: result.data.date_from + 'T00:00:00Z',
-        $lte: result.data.date_to + 'T23:59:59.999Z',
+
+  const query = req.scope.resolve(ContainerRegistrationKeys.QUERY);
+  const logger = req.scope.resolve(ContainerRegistrationKeys.LOGGER);
+  const { currencyCode, exchangeRates } = await getStoreCurrencyAndRates(
+    req.scope,
+  );
+  const toStoreCurrency = createStoreCurrencyConverter({
+    currencyCode,
+    exchangeRates,
+    logger,
+  });
+
+  const { days, current, previous } = calculateDateRangeMethod.custom({
+    ...result.data,
+    preset: 'custom',
+  });
+  const comparison = result.data.comparison ?? DEFAULT_DATE_COMPARISON;
+  const currentFrom = formatDateOnly(current.start);
+  const currentTo = formatDateOnly(current.end);
+  const previousFrom = formatDateOnly(previous.start);
+  const previousTo = formatDateOnly(previous.end);
+  const fetchOrders = async (from: string, to: string) => {
+    const { data } = (await query.graph({
+      entity: 'order',
+      fields: [
+        'id',
+        'created_at',
+        'customer.*',
+        'customer.orders.*',
+        'currency_code',
+        'customer.groups.*',
+        'total',
+      ],
+      filters: {
+        created_at: {
+          $gte: from + 'T00:00:00Z',
+          $lte: to + 'T23:59:59.999Z',
+        },
+        status: { $nin: [...ANALYTICS_EXCLUDED_ORDER_STATUSES] },
       },
-      status: { $nin: ['draft', 'canceled'] },
-    },
-  })) as { data: (OrderDTO & { customer?: CustomerDTO | null })[] };
+    })) as { data: (OrderDTO & { customer?: CustomerDTO | null })[] };
+
+    return data;
+  };
+  const [orders, previousOrders] = await Promise.all([
+    fetchOrders(currentFrom, currentTo),
+    fetchOrders(previousFrom, previousTo),
+  ]);
 
   const customers = Object.values(
     orders.reduce(
@@ -111,22 +104,30 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
           new Date(result.data.date_from + 'T00:00:00Z'),
       ),
   );
-
-  const calculateDateRange = calculateDateRangeMethod['custom'];
-  if (!calculateDateRange) {
-    throw new MedusaError(
-      MedusaError.Types.INVALID_DATA,
-      'Invalid preset value',
-    );
-  }
-
-  const { days, current } = calculateDateRange({
-    ...result.data,
-    preset: 'custom',
-  });
-
-  const currentFrom = format(current.start, 'yyyy-MM-dd');
-  const currentTo = format(current.end, 'yyyy-MM-dd');
+  const previousCustomers = Object.values(
+    previousOrders.reduce(
+      (acc, { customer }) => {
+        if (customer && !acc[customer.id]) {
+          acc[customer.id] = customer;
+        }
+        return acc;
+      },
+      {} as Record<string, CustomerDTO>,
+    ),
+  );
+  const previousNewCustomers = previousCustomers.filter(
+    (customer) =>
+      customer &&
+      typeof customer === 'object' &&
+      'orders' in customer &&
+      Array.isArray(customer.orders) &&
+      customer.orders.every(
+        (order) =>
+          new Date(order.created_at) >= new Date(previousFrom + 'T00:00:00Z'),
+      ),
+  );
+  const previousReturningCustomers =
+    previousCustomers.length - previousNewCustomers.length;
 
   let groupBy: 'day' | 'week' | 'month' = 'day';
   if (days > 120) {
@@ -156,11 +157,12 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   > = {};
 
   for (const order of orders) {
-    const exchangeRate =
-      order.currency_code.toUpperCase() !== currencyCode
-        ? exchangeRates?.rates[order.currency_code.toUpperCase()]
-        : 1;
-    const orderTotal = new BigNumber(order.total).numeric / exchangeRate;
+    // Amounts that can't be converted are left out of the sales sums.
+    const orderTotal =
+      toStoreCurrency(
+        new BigNumber(order.total).numeric,
+        order.currency_code,
+      ) ?? 0;
     const key = getDateGroupingKey(
       new Date(order.created_at),
       groupBy,
@@ -255,12 +257,26 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
 
   const customerData = {
     total_customers: customers.length,
+    previous_total_customers: previousCustomers.length,
+    prev_total_customers_percent: getPercentChange(
+      customers.length,
+      previousCustomers.length,
+    ),
     new_customers: newCustomers.length,
+    prev_new_customers_percent: getPercentChange(
+      newCustomers.length,
+      previousNewCustomers.length,
+    ),
     returning_customers: customers.length - newCustomers.length,
+    prev_returning_customers_percent: getPercentChange(
+      customers.length - newCustomers.length,
+      previousReturningCustomers,
+    ),
     customer_count: customerCountArray,
     customer_group: customerGroupArray,
     customer_sales: customerSalesArray,
     currency_code: currencyCode,
+    comparison,
   };
 
   res.json(customerData satisfies CustomerAnalyticsResponse);
@@ -268,8 +284,12 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
 
 export type CustomerAnalyticsResponse = {
   total_customers: number;
+  previous_total_customers: number;
+  prev_total_customers_percent: number;
   new_customers: number;
+  prev_new_customers_percent: number;
   returning_customers: number;
+  prev_returning_customers_percent: number;
   customer_count: {
     name: string;
     returning_customers: number;
@@ -286,4 +306,5 @@ export type CustomerAnalyticsResponse = {
     email: string;
   }[];
   currency_code: string;
+  comparison: 'previous_period' | 'previous_year';
 };

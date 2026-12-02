@@ -1,4 +1,3 @@
-import * as React from 'react';
 import {
   createDataTableColumnHelper,
   useDataTable,
@@ -58,24 +57,15 @@ const columns = [
 ];
 
 export const ProductsTableSkeleton = () => {
-  const [search, setSearch] = React.useState<string>('');
-
   const table = useDataTable({
     columns,
     data: dummyData,
     getRowId: (product) => product.a,
     rowCount: dummyData.length,
-    search: {
-      state: search,
-      onSearchChange: setSearch,
-    },
   });
 
   return (
     <DataTable instance={table}>
-      <DataTable.Toolbar className="px-0 pt-0">
-        <DataTable.Search placeholder="Search..." />
-      </DataTable.Toolbar>
       <DataTable.Table />
     </DataTable>
   );

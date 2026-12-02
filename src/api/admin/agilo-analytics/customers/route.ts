@@ -7,11 +7,13 @@ import {
 } from '@medusajs/framework/utils';
 import {
   calculateDateRangeMethod,
-  dateOnlyRangeSchema,
+  comparisonDateRangeSchema,
   formatZodIssues,
   getAllDateGroupingKeys,
   getDateGroupingKey,
   getPercentChange,
+  ANALYTICS_EXCLUDED_ORDER_STATUSES,
+  DEFAULT_DATE_COMPARISON,
 } from '../../../../utils/orders';
 import { formatDateOnly } from '../../../../utils/dates';
 import {
@@ -19,7 +21,7 @@ import {
   getStoreCurrencyAndRates,
 } from '../../../../utils/currency';
 
-export const adminCustomerAnalyticsQuerySchema = dateOnlyRangeSchema;
+export const adminCustomerAnalyticsQuerySchema = comparisonDateRangeSchema;
 
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const result = adminCustomerAnalyticsQuerySchema.safeParse(req.query);
@@ -45,6 +47,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     ...result.data,
     preset: 'custom',
   });
+  const comparison = result.data.comparison ?? DEFAULT_DATE_COMPARISON;
   const currentFrom = formatDateOnly(current.start);
   const currentTo = formatDateOnly(current.end);
   const previousFrom = formatDateOnly(previous.start);
@@ -66,7 +69,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
           $gte: from + 'T00:00:00Z',
           $lte: to + 'T23:59:59.999Z',
         },
-        status: { $nin: ['draft', 'canceled'] },
+        status: { $nin: [...ANALYTICS_EXCLUDED_ORDER_STATUSES] },
       },
     })) as { data: (OrderDTO & { customer?: CustomerDTO | null })[] };
 
@@ -273,6 +276,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     customer_group: customerGroupArray,
     customer_sales: customerSalesArray,
     currency_code: currencyCode,
+    comparison,
   };
 
   res.json(customerData satisfies CustomerAnalyticsResponse);
@@ -302,4 +306,5 @@ export type CustomerAnalyticsResponse = {
     email: string;
   }[];
   currency_code: string;
+  comparison: 'previous_period' | 'previous_year';
 };

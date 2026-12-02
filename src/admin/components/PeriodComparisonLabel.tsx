@@ -1,15 +1,18 @@
 import React from 'react';
 import { clx, Text } from '@medusajs/ui';
 import { ArrowDownMini, ArrowUpMini, MinusMini } from '@medusajs/icons';
+import type { DateComparison } from '../../utils/orders';
 
 type PeriodComparisonLabelProps = {
   percentage: number | null;
   size?: 'small' | 'xsmall';
+  comparison?: DateComparison;
 };
 
 export const PeriodComparisonLabel: React.FC<PeriodComparisonLabelProps> = ({
   percentage,
   size = 'small',
+  comparison = 'previous_period',
 }) => (
   <Text size={size} className="text-ui-fg-muted">
     {percentage === null ? (
@@ -45,7 +48,7 @@ export const PeriodComparisonLabel: React.FC<PeriodComparisonLabelProps> = ({
               ? ' decrease'
               : ' change'}
         </span>{' '}
-        vs. prior period
+        vs. {comparison === 'previous_year' ? 'prior year' : 'prior period'}
       </>
     )}
   </Text>

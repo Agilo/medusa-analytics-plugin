@@ -247,13 +247,13 @@ export const TopCustomerGroupBySales = () => {
 
   return (
     <ChartCard
-      title="Top Customer Groups by Sales"
+      title="Top Customer Groups by Order Value"
       compact
       className="h-full"
       action={
         <AnalyticsAction
           href={withOptionalAnalyticsRange(
-            '/app/analytics?tab=customers#:~:text=Top%20Customer%20Groups%20by%20Sales',
+            '/app/analytics?tab=customers#:~:text=Top%20Customer%20Groups%20by%20Order%20Value',
             range,
           )}
           label="Open customer group analytics"
@@ -331,16 +331,16 @@ export const AverageSalesPerCustomer = () => {
 
   return (
     <ChartCard
-      title="Average Sales per Customer"
+      title="Average Order Value per Customer"
       compact
       className="h-full"
       action={
         <AnalyticsAction
           href={withOptionalAnalyticsRange(
-            '/app/analytics#:~:text=Sales%20Over%20Time',
+            '/app/analytics#:~:text=Order%20Value%20Over%20Time',
             range,
           )}
-          label="Open sales analytics"
+          label="Open order value analytics"
         />
       }
     >

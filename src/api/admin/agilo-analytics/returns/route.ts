@@ -15,6 +15,8 @@ import {
   getAllDateGroupingKeys,
   getDateGroupingKey,
   getPercentChange,
+  DEFAULT_DATE_COMPARISON,
+  ANALYTICS_EXCLUDED_ORDER_STATUSES,
 } from '../../../../utils/orders';
 import { formatDateOnly } from '../../../../utils/dates';
 import { getStoreCurrencyCodes } from '../../../../utils/currency';
@@ -114,6 +116,7 @@ export async function GET(
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY);
 
   const { current, previous, days } = calculateDateRange(validatedQuery);
+  const comparison = validatedQuery.comparison ?? DEFAULT_DATE_COMPARISON;
   const currentRange = {
     from: formatDateOnly(current.start),
     to: formatDateOnly(current.end),
@@ -172,7 +175,7 @@ export async function GET(
       ],
       filters: {
         created_at: createdAtFilter(range),
-        status: { $nin: ['draft', 'canceled'] },
+        status: { $nin: [...ANALYTICS_EXCLUDED_ORDER_STATUSES] },
       },
     });
     return data as unknown as CohortOrder[];
@@ -412,6 +415,7 @@ export async function GET(
     returns_over_time: returnsOverTime,
     reasons,
     returned_variants: returnedVariants,
+    comparison,
   } satisfies ReturnAnalyticsResponse);
 }
 
@@ -446,4 +450,5 @@ export type ReturnAnalyticsResponse = {
     /** Most common first; the quantities add up to `returned_quantity`. */
     reasons: { name: string; quantity: number }[];
   }[];
+  comparison: 'previous_period' | 'previous_year';
 };

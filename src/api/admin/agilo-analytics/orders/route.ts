@@ -11,6 +11,8 @@ import {
   getAllDateGroupingKeys,
   getDateGroupingKey,
   getPercentChange,
+  ANALYTICS_EXCLUDED_ORDER_STATUSES,
+  DEFAULT_DATE_COMPARISON,
 } from '../../../../utils/orders';
 import { formatDateOnly } from '../../../../utils/dates';
 import {
@@ -54,7 +56,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
           $gte: dateRange.from + 'T00:00:00Z',
           $lte: dateRange.to + 'T23:59:59.999Z',
         },
-        status: { $nin: ['draft'] },
+        status: { $nin: [...ANALYTICS_EXCLUDED_ORDER_STATUSES] },
       },
     });
     return orders;
@@ -79,6 +81,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   }
 
   const { current, previous, days } = calculateDateRange(validatedQuery);
+  const comparison = validatedQuery.comparison ?? DEFAULT_DATE_COMPARISON;
 
   const currentFrom = formatDateOnly(current.start);
   const currentTo = formatDateOnly(current.end);
@@ -114,6 +117,9 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     string,
     { orderCount: number; sales: number }
   > = {};
+  const alignmentDays = Math.round(
+    (current.start.getTime() - previous.start.getTime()) / 86400000,
+  );
 
   for (const order of orders) {
     const orderTotal = toStoreCurrency(
@@ -162,7 +168,9 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     // partial weeks and calendar months even when the periods cross months of
     // different lengths.
     const previousDate = new Date(order.created_at);
-    const alignedDate = new Date(previousDate.getTime() + days * 86400000);
+    const alignedDate = new Date(
+      previousDate.getTime() + alignmentDays * 86400000,
+    );
     const currentKey = getDateGroupingKey(
       alignedDate,
       groupBy,
@@ -224,6 +232,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       current_to: currentTo,
       previous_from: previousFrom,
       previous_to: previousTo,
+      comparison,
     },
     currency_code: currencyCode,
   } satisfies OrderAnalyticsResponse);
@@ -247,6 +256,7 @@ export type OrderAnalyticsResponse = {
     current_to: string;
     previous_from: string;
     previous_to: string;
+    comparison: 'previous_period' | 'previous_year';
   };
   order_count: {
     name: string;

@@ -109,9 +109,9 @@ export const CustomersTable: React.FC<CustomersTableProps> = ({
         sortDescLabel: 'High to Low',
       }),
       columnHelper.accessor('sales', {
-        header: 'Total Sales',
+        header: 'Order Value',
         enableSorting: true,
-        sortLabel: 'Total Sales',
+        sortLabel: 'Order Value',
         sortAscLabel: 'Low to High',
         sortDescLabel: 'High to Low',
         cell: ({ getValue }) => {

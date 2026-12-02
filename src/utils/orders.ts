@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  addUtcYears,
   addUtcDays,
   differenceInUtcDays,
   endOfUtcMonth,
@@ -8,9 +9,16 @@ import {
   parseDateOnly,
   startOfUtcDay,
   startOfUtcMonth,
+  startOfUtcQuarter,
+  startOfUtcYear,
 } from './dates';
 
 type DateRange = { start: Date; end: Date };
+
+export const ANALYTICS_EXCLUDED_ORDER_STATUSES = ['draft', 'canceled'] as const;
+export const DATE_COMPARISONS = ['previous_period', 'previous_year'] as const;
+export type DateComparison = (typeof DATE_COMPARISONS)[number];
+export const DEFAULT_DATE_COMPARISON: DateComparison = 'previous_period';
 
 export const dateOnlySchema = z
   .string()
@@ -19,32 +27,59 @@ export const dateOnlySchema = z
 const isOrderedDateRange = (range: { date_from: string; date_to: string }) =>
   range.date_from <= range.date_to;
 
-const customDateRangeQuerySchema = z
-  .object({
-    date_from: dateOnlySchema,
-    date_to: dateOnlySchema,
-  })
+const dateRangeObjectSchema = z.object({
+  date_from: dateOnlySchema,
+  date_to: dateOnlySchema,
+});
+
+const customDateRangeQuerySchema = dateRangeObjectSchema.refine(
+  isOrderedDateRange,
+  {
+    message: 'date_from must be on or before date_to',
+    path: ['date_to'],
+  },
+);
+
+export const dateOnlyRangeSchema = customDateRangeQuerySchema;
+export const comparisonDateRangeSchema = dateRangeObjectSchema
+  .extend({ comparison: z.enum(DATE_COMPARISONS).optional() })
   .refine(isOrderedDateRange, {
     message: 'date_from must be on or before date_to',
     path: ['date_to'],
   });
 
-export const dateOnlyRangeSchema = customDateRangeQuerySchema;
+const comparisonSchema = z.enum(DATE_COMPARISONS).optional();
 
 const adminOrdersListPresetSchema = z.discriminatedUnion('preset', [
   z.object({
     preset: z.literal('custom'),
     date_from: dateOnlySchema,
     date_to: dateOnlySchema,
+    comparison: comparisonSchema,
   }),
   z.object({
     preset: z.literal('this-month'),
+    comparison: comparisonSchema,
   }),
   z.object({
     preset: z.literal('last-month'),
+    comparison: comparisonSchema,
   }),
   z.object({
     preset: z.literal('last-3-months'),
+    comparison: comparisonSchema,
+  }),
+  z.object({
+    preset: z.literal('quarter-to-date'),
+    comparison: comparisonSchema,
+  }),
+  z.object({
+    preset: z.literal('year-to-date'),
+    comparison: comparisonSchema,
+  }),
+  z.object({
+    preset: z.literal('last-year'),
+    comparison: comparisonSchema,
   }),
 ]);
 
@@ -75,8 +110,19 @@ export function getPercentChange(current: number, previous: number) {
  * @returns Object with current date range, previous date range, and number of days in current range.
  */
 export const calculateDateRangeMethod: Record<
-  'custom' | 'this-month' | 'last-month' | 'last-3-months',
-  (query: { date_from?: string; date_to?: string; preset: string }) => {
+  | 'custom'
+  | 'this-month'
+  | 'last-month'
+  | 'last-3-months'
+  | 'quarter-to-date'
+  | 'year-to-date'
+  | 'last-year',
+  (query: {
+    date_from?: string;
+    date_to?: string;
+    preset: string;
+    comparison?: DateComparison;
+  }) => {
     current: DateRange;
     previous: DateRange;
     days: number;
@@ -94,61 +140,108 @@ export const calculateDateRangeMethod: Record<
     }
 
     const days = differenceInUtcDays(end, start) + 1;
-    const prevEnd = addUtcDays(start, -1);
-    const prevStart = addUtcDays(prevEnd, -(days - 1));
+    const previous = getComparisonRange({ start, end }, days, query.comparison);
 
     return {
       current: { start, end },
-      previous: { start: prevStart, end: prevEnd },
+      previous,
       days,
     };
   },
 
-  'this-month': () => {
+  'this-month': (query) => {
     const now = new Date();
     const start = startOfUtcMonth(now);
     const end = startOfUtcDay(now);
     const days = differenceInUtcDays(end, start) + 1;
-    const previousEnd = addUtcDays(start, -1);
-    const previousStart = addUtcDays(previousEnd, -(days - 1));
 
     return {
       current: { start, end },
-      previous: { start: previousStart, end: previousEnd },
+      previous: getComparisonRange({ start, end }, days, query.comparison),
       days,
     };
   },
 
-  'last-month': () => {
+  'last-month': (query) => {
     const now = new Date();
     const start = startOfUtcMonth(now, -1);
     const end = endOfUtcMonth(now, -1);
     const days = differenceInUtcDays(end, start) + 1;
-    const previousEnd = addUtcDays(start, -1);
-    const previousStart = addUtcDays(previousEnd, -(days - 1));
 
     return {
       current: { start, end },
-      previous: { start: previousStart, end: previousEnd },
+      previous: getComparisonRange({ start, end }, days, query.comparison),
       days,
     };
   },
 
-  'last-3-months': () => {
+  'last-3-months': (query) => {
     const now = new Date();
     const start = startOfUtcMonth(now, -3);
     const end = endOfUtcMonth(now, -1);
     const days = differenceInUtcDays(end, start) + 1;
-    const previousEnd = addUtcDays(start, -1);
-    const previousStart = addUtcDays(previousEnd, -(days - 1));
 
     return {
       current: { start, end },
-      previous: { start: previousStart, end: previousEnd },
+      previous: getComparisonRange({ start, end }, days, query.comparison),
+      days,
+    };
+  },
+
+  'quarter-to-date': (query) => {
+    const now = new Date();
+    const start = startOfUtcQuarter(now);
+    const end = startOfUtcDay(now);
+    const days = differenceInUtcDays(end, start) + 1;
+
+    return {
+      current: { start, end },
+      previous: getComparisonRange({ start, end }, days, query.comparison),
+      days,
+    };
+  },
+
+  'year-to-date': (query) => {
+    const now = new Date();
+    const start = startOfUtcYear(now);
+    const end = startOfUtcDay(now);
+    const days = differenceInUtcDays(end, start) + 1;
+
+    return {
+      current: { start, end },
+      previous: getComparisonRange({ start, end }, days, query.comparison),
+      days,
+    };
+  },
+
+  'last-year': (query) => {
+    const now = new Date();
+    const start = startOfUtcYear(now, -1);
+    const end = addUtcDays(startOfUtcYear(now), -1);
+    const days = differenceInUtcDays(end, start) + 1;
+
+    return {
+      current: { start, end },
+      previous: getComparisonRange({ start, end }, days, query.comparison),
       days,
     };
   },
 };
+
+function getComparisonRange(
+  current: DateRange,
+  days: number,
+  comparison: DateComparison | undefined,
+): DateRange {
+  if (comparison === 'previous_year') {
+    const start = addUtcYears(current.start, -1);
+    const end = addUtcYears(current.end, -1);
+    return { start, end };
+  }
+
+  const end = addUtcDays(current.start, -1);
+  return { start: addUtcDays(end, -(days - 1)), end };
+}
 
 function formatDayMonth(date: Date) {
   return `${date.getUTCDate()}.${date.getUTCMonth() + 1}`;

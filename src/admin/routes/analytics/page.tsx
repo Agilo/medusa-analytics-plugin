@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { defineRouteConfig } from '@medusajs/admin-sdk';
-import { Container, Heading, Select, Tabs, Text } from '@medusajs/ui';
+import { clx, Container, Heading, Select, Tabs, Text } from '@medusajs/ui';
 import {
   ChartBar,
   ShoppingCart,
@@ -15,11 +15,15 @@ import {
 import { ChartNoAxesCombined } from 'lucide-react';
 import {
   endOfUtcMonth,
+  addUtcDays,
   formatDateOnly,
   parseDateOnly,
+  startOfUtcQuarter,
   startOfUtcMonth,
+  startOfUtcYear,
   utcToday,
 } from '../../../utils/dates';
+import type { DateComparison } from '../../../utils/orders';
 import {
   Button,
   CalendarCell,
@@ -68,9 +72,10 @@ const NO_RETURNED_VARIANTS: ReturnAnalyticsResponse['returned_variants'] = [];
 
 type ReturnedValueEntry = ReturnAnalyticsResponse['returned_value'][number];
 
-const ReturnedValueMetrics: React.FC<{ entries: ReturnedValueEntry[] }> = ({
-  entries,
-}) => {
+const ReturnedValueMetrics: React.FC<{
+  entries: ReturnedValueEntry[];
+  comparison: DateComparison;
+}> = ({ entries, comparison }) => {
   const trackRef = React.useRef<HTMLDivElement>(null);
   const [activeCurrencyCode, setActiveCurrencyCode] = React.useState(
     entries[0]?.currency_code,
@@ -119,14 +124,12 @@ const ReturnedValueMetrics: React.FC<{ entries: ReturnedValueEntry[] }> = ({
     }
   };
 
-  // CSS keeps up to four currencies inline, and switches to content-sized
-  // slides at five or more, or when two or more need a narrow card.
   return (
     <div className="group/returned-value relative min-w-0 flex-1">
       <Text size="small">Returned Value</Text>
       <div
         className={[
-          'absolute right-0 top-0 hidden items-center gap-0',
+          'absolute right-0 top-0 hidden items-center gap-0 -translate-y-2',
           'group-has-[.returned-value-metric:nth-child(5)]/returned-value:flex',
           '@max-[28rem]/returns-metric-card:group-has-[.returned-value-metric:nth-child(3)]/returned-value:flex',
           '@max-[22rem]/returns-metric-card:group-has-[.returned-value-metric:nth-child(2)]/returned-value:flex',
@@ -144,7 +147,7 @@ const ReturnedValueMetrics: React.FC<{ entries: ReturnedValueEntry[] }> = ({
             aria-label={`Show ${entry.currency_code} returned value`}
             aria-current={activeIndex === index ? 'true' : undefined}
             onClick={() => goToEntry(index)}
-            className="group flex size-6 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="group flex size-6 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             <span
               aria-hidden="true"
@@ -216,6 +219,7 @@ const ReturnedValueMetrics: React.FC<{ entries: ReturnedValueEntry[] }> = ({
               </div>
               <PeriodComparisonLabel
                 size="xsmall"
+                comparison={comparison}
                 percentage={entry.prev_percent / 100}
               />
             </div>
@@ -260,9 +264,34 @@ function rangeValueToDateRange(
 }
 
 function presetToDateRange(
-  preset: 'this-month' | 'last-month' | 'last-3-months',
+  preset:
+    | 'this-month'
+    | 'last-month'
+    | 'last-3-months'
+    | 'quarter-to-date'
+    | 'year-to-date'
+    | 'last-year',
 ): CalendarDateRange {
   const today = utcToday();
+  if (preset === 'quarter-to-date') {
+    return {
+      from: utcDateToCalendarDate(startOfUtcQuarter(today)),
+      to: utcDateToCalendarDate(today),
+    };
+  }
+  if (preset === 'year-to-date') {
+    return {
+      from: utcDateToCalendarDate(startOfUtcYear(today)),
+      to: utcDateToCalendarDate(today),
+    };
+  }
+  if (preset === 'last-year') {
+    const from = startOfUtcYear(today, -1);
+    return {
+      from: utcDateToCalendarDate(from),
+      to: utcDateToCalendarDate(addUtcDays(startOfUtcYear(today), -1)),
+    };
+  }
   if (preset === 'this-month') {
     return {
       from: utcDateToCalendarDate(startOfUtcMonth(today)),
@@ -282,18 +311,23 @@ function presetToDateRange(
 }
 
 const DATE_RANGE_REGEX = /^(\d{4}-\d{2}-\d{2})-(\d{4}-\d{2}-\d{2})$/;
-const calendarCellClassName =
-  'flex size-9 cursor-pointer items-center justify-center rounded-md text-sm text-ui-fg-base outline-none transition-colors hover:bg-ui-bg-base-hover focus-visible:shadow-borders-interactive-with-active data-[outside-month]:text-ui-fg-disabled data-[unavailable]:cursor-default data-[unavailable]:text-ui-fg-disabled data-[selected]:bg-ui-tag-green-bg data-[selected]:text-ui-tag-green-text data-[selection-start]:rounded-l-md data-[selection-end]:rounded-r-md data-[selection-start]:bg-ui-tag-green-icon data-[selection-start]:text-ui-fg-on-color data-[selection-end]:bg-ui-tag-green-icon data-[selection-end]:text-ui-fg-on-color';
 
 const AnalyticsPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const rangeParam = searchParams.get('range') || 'this-month';
+  const comparison: DateComparison =
+    searchParams.get('compare') === 'previous_year'
+      ? 'previous_year'
+      : 'previous_period';
 
   const date: CalendarDateRange | undefined = React.useMemo(() => {
     if (
       rangeParam === 'this-month' ||
       rangeParam === 'last-month' ||
-      rangeParam === 'last-3-months'
+      rangeParam === 'last-3-months' ||
+      rangeParam === 'quarter-to-date' ||
+      rangeParam === 'year-to-date' ||
+      rangeParam === 'last-year'
     ) {
       return presetToDateRange(rangeParam);
     }
@@ -322,7 +356,7 @@ const AnalyticsPage = () => {
       `hsl(${Math.round(index * 137.508) % 360} 28% 50%)`,
   );
 
-  const customerQuery = useCustomerAnalytics(date);
+  const customerQuery = useCustomerAnalytics(date, comparison);
   const customerGroupsBySales = React.useMemo(
     () =>
       [...(customerQuery.data?.customer_group ?? [])].sort(
@@ -332,10 +366,18 @@ const AnalyticsPage = () => {
   );
 
   const orderQuery = useOrderAnalytics(
-    ['this-month', 'last-month', 'last-3-months'].includes(rangeParam)
+    [
+      'this-month',
+      'last-month',
+      'last-3-months',
+      'quarter-to-date',
+      'year-to-date',
+      'last-year',
+    ].includes(rangeParam)
       ? rangeParam
       : 'custom',
     date,
+    comparison,
   );
   const currentAverageSalesPerCustomer = customerQuery.data?.total_customers
     ? (orderQuery.data?.total_sales ?? 0) / customerQuery.data.total_customers
@@ -353,10 +395,18 @@ const AnalyticsPage = () => {
 
   const activeTab = searchParams.get('tab') || 'orders';
   const returnQuery = useReturnAnalytics(
-    ['this-month', 'last-month', 'last-3-months'].includes(rangeParam)
+    [
+      'this-month',
+      'last-month',
+      'last-3-months',
+      'quarter-to-date',
+      'year-to-date',
+      'last-year',
+    ].includes(rangeParam)
       ? rangeParam
       : 'custom',
     date,
+    comparison,
     { enabled: activeTab === 'returns' },
   );
 
@@ -394,12 +444,20 @@ const AnalyticsPage = () => {
         case 'last-3-months':
           params.set('range', 'last-3-months');
           break;
+        case 'quarter-to-date':
+        case 'year-to-date':
+        case 'last-year':
+          params.set('range', preset);
+          break;
         case 'custom':
         default:
           if (
             rangeParam === 'this-month' ||
             rangeParam === 'last-month' ||
-            rangeParam === 'last-3-months'
+            rangeParam === 'last-3-months' ||
+            rangeParam === 'quarter-to-date' ||
+            rangeParam === 'year-to-date' ||
+            rangeParam === 'last-year'
           ) {
             const currentDate = presetToDateRange(rangeParam);
             params.set(
@@ -434,6 +492,44 @@ const AnalyticsPage = () => {
     [updateUrlParams],
   );
 
+  const renderCalendarCell = (calendarDate: CalendarDate) => (
+    <CalendarCell
+      date={calendarDate}
+      className={(state) => {
+        const isInSelectedRange =
+          state.isSelected ||
+          Boolean(
+            date?.from &&
+            date.to &&
+            state.date.compare(date.from) >= 0 &&
+            state.date.compare(date.to) <= 0,
+          );
+        const isRangeStart =
+          state.isSelectionStart ||
+          Boolean(date?.from && state.date.compare(date.from) === 0);
+        const isRangeEnd =
+          state.isSelectionEnd ||
+          Boolean(date?.to && state.date.compare(date.to) === 0);
+        const isRangeBoundary = isRangeStart || isRangeEnd;
+
+        return clx(
+          'flex size-9 cursor-pointer items-center justify-center rounded-md text-sm outline-none transition-colors hover:bg-ui-bg-base-hover focus-visible:shadow-borders-interactive-with-active',
+          state.isOutsideMonth && !isInSelectedRange
+            ? 'text-ui-fg-disabled'
+            : 'text-ui-fg-base',
+          state.isOutsideMonth && 'invisible',
+          state.isUnavailable && 'cursor-default text-ui-fg-disabled',
+          isInSelectedRange &&
+            (isRangeBoundary
+              ? 'bg-ui-fg-base text-ui-fg-on-color'
+              : 'bg-ui-bg-base-pressed'),
+          isRangeStart && 'rounded-l-md',
+          isRangeEnd && 'rounded-r-md',
+        );
+      }}
+    />
+  );
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-4 border-b border-ui-border-base pb-4">
@@ -445,9 +541,14 @@ const AnalyticsPage = () => {
               disabled={orderQuery.isLoading || productQuery.isLoading}
               defaultValue="this-month"
               value={
-                ['this-month', 'last-month', 'last-3-months'].includes(
-                  rangeParam,
-                )
+                [
+                  'this-month',
+                  'last-month',
+                  'last-3-months',
+                  'quarter-to-date',
+                  'year-to-date',
+                  'last-year',
+                ].includes(rangeParam)
                   ? rangeParam
                   : 'custom'
               }
@@ -460,6 +561,11 @@ const AnalyticsPage = () => {
                 <Select.Item value="this-month">This Month</Select.Item>
                 <Select.Item value="last-month">Last Month</Select.Item>
                 <Select.Item value="last-3-months">Last 3 Months</Select.Item>
+                <Select.Item value="quarter-to-date">
+                  Quarter to Date
+                </Select.Item>
+                <Select.Item value="year-to-date">Year to Date</Select.Item>
+                <Select.Item value="last-year">Last Year</Select.Item>
                 <Select.Item value="custom">Custom</Select.Item>
               </Select.Content>
             </Select>
@@ -493,7 +599,7 @@ const AnalyticsPage = () => {
                 {(segment) => (
                   <DateSegment
                     segment={segment}
-                    className="rounded-sm text-ui-fg-base outline-none caret-transparent focus:bg-ui-bg-subtle data-[placeholder]:text-ui-fg-muted"
+                    className="rounded-sm text-ui-fg-base outline-none caret-transparent focus:bg-ui-bg-subtle data-placeholder:text-ui-fg-muted"
                   />
                 )}
               </DateInput>
@@ -524,29 +630,41 @@ const AnalyticsPage = () => {
                   </header>
                   <div className="flex gap-4">
                     <CalendarGrid className="border-separate border-spacing-0.5">
-                      {(date) => (
-                        <CalendarCell
-                          date={date}
-                          className={calendarCellClassName}
-                        />
-                      )}
+                      {(calendarDate) => renderCalendarCell(calendarDate)}
                     </CalendarGrid>
                     <CalendarGrid
                       offset={{ months: 1 }}
                       className="border-separate border-spacing-0.5"
                     >
-                      {(date) => (
-                        <CalendarCell
-                          date={date}
-                          className={calendarCellClassName}
-                        />
-                      )}
+                      {(calendarDate) => renderCalendarCell(calendarDate)}
                     </CalendarGrid>
                   </div>
                 </RangeCalendar>
               </Dialog>
             </Popover>
           </DateRangePicker>
+          {activeTab !== 'products' && (
+            <div className="w-[150px]">
+              <Select
+                value={comparison}
+                onValueChange={(value) => {
+                  const params = new URLSearchParams(searchParams.toString());
+                  params.set('compare', value);
+                  setSearchParams(params);
+                }}
+              >
+                <Select.Trigger aria-label="Compare with">
+                  <Select.Value />
+                </Select.Trigger>
+                <Select.Content>
+                  <Select.Item value="previous_period">
+                    Prior period
+                  </Select.Item>
+                  <Select.Item value="previous_year">Prior year</Select.Item>
+                </Select.Content>
+              </Select>
+            </div>
+          )}
         </div>
       </div>
       <Tabs
@@ -601,6 +719,7 @@ const AnalyticsPage = () => {
                       </Text>
                       <PeriodComparisonLabel
                         size="xsmall"
+                        comparison={comparison}
                         percentage={
                           orderQuery.data?.prev_orders_percent == null
                             ? null
@@ -652,7 +771,7 @@ const AnalyticsPage = () => {
               <div className="space-y-4 flex-1">
                 <Container className="relative">
                   <ChartNoAxesCombined className="absolute right-6 text-ui-fg-muted top-4 size-[15px]" />
-                  <Text size="small">Total Sales</Text>
+                  <Text size="small">Order Value</Text>
                   {orderQuery.isLoading ? (
                     <SmallCardSkeleton />
                   ) : orderQuery.isError ? (
@@ -667,6 +786,7 @@ const AnalyticsPage = () => {
                       </Text>
                       <PeriodComparisonLabel
                         size="xsmall"
+                        comparison={comparison}
                         percentage={
                           orderQuery.data?.prev_sales_percent == null
                             ? null
@@ -678,8 +798,8 @@ const AnalyticsPage = () => {
                 </Container>
 
                 <ChartCard
-                  title="Sales Over Time"
-                  description={`Total sales in the selected period (${orderQuery.data?.currency_code || 'EUR'})`}
+                  title="Order Value Over Time"
+                  description={`Final order totals in ${orderQuery.data?.currency_code || 'EUR'}, including discounts, shipping, tax and credits. Draft and canceled orders are excluded.`}
                   className="min-w-0"
                 >
                   <ChartStateWrapper
@@ -731,8 +851,8 @@ const AnalyticsPage = () => {
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
               <div className="flex-1">
                 <ChartCard
-                  title="Top Regions by Sales"
-                  description="Sales breakdown by region in the selected period"
+                  title="Top Regions by Order Value"
+                  description="Final order totals by region for the selected period"
                   className="min-w-0"
                 >
                   <ChartStateWrapper
@@ -899,6 +1019,7 @@ const AnalyticsPage = () => {
                     </Text>
                     <PeriodComparisonLabel
                       size="xsmall"
+                      comparison={comparison}
                       percentage={
                         (customerQuery.data?.prev_total_customers_percent ??
                           0) / 100
@@ -921,9 +1042,10 @@ const AnalyticsPage = () => {
                     </Text>
                     <PeriodComparisonLabel
                       size="xsmall"
+                      comparison={comparison}
                       percentage={
-                        (customerQuery.data?.prev_new_customers_percent ??
-                          0) / 100
+                        (customerQuery.data?.prev_new_customers_percent ?? 0) /
+                        100
                       }
                     />
                   </>
@@ -943,6 +1065,7 @@ const AnalyticsPage = () => {
                     </Text>
                     <PeriodComparisonLabel
                       size="xsmall"
+                      comparison={comparison}
                       percentage={
                         (customerQuery.data?.prev_returning_customers_percent ??
                           0) / 100
@@ -953,7 +1076,7 @@ const AnalyticsPage = () => {
               </Container>
               <Container className="relative">
                 <ChartNoAxesCombined className="absolute right-6 top-4 text-ui-fg-muted" />
-                <Text size="small">Average Sales per Customer</Text>
+                <Text size="small">Average Order Value per Customer</Text>
                 {customerQuery.isLoading || orderQuery.isLoading ? (
                   <SmallCardSkeleton />
                 ) : customerQuery.isError || orderQuery.isError ? (
@@ -968,6 +1091,7 @@ const AnalyticsPage = () => {
                     </Text>
                     <PeriodComparisonLabel
                       size="xsmall"
+                      comparison={comparison}
                       percentage={averageSalesPerCustomerChange}
                     />
                   </>
@@ -1005,8 +1129,8 @@ const AnalyticsPage = () => {
               </div>
               <div className="flex-1">
                 <ChartCard
-                  title="Top Customer Groups by Sales"
-                  description="Sales breakdown by customer group in the selected period"
+                  title="Top Customer Groups by Order Value"
+                  description="Final order totals by customer group for the selected period"
                   className="min-w-0"
                 >
                   <ChartStateWrapper
@@ -1050,8 +1174,8 @@ const AnalyticsPage = () => {
               <div className="min-w-0">
                 {customerQuery.isLoading ? (
                   <ChartCard
-                    title="Top Customers by Sales"
-                    description="Customers by sales in the selected period"
+                    title="Top Customers by Order Value"
+                    description="Customers ranked by final order totals in the selected period"
                     flushContent
                     contentClassName="[&>div>div]:border-y-0"
                   >
@@ -1059,13 +1183,13 @@ const AnalyticsPage = () => {
                   </ChartCard>
                 ) : customerQuery.isError ? (
                   <TableErrorState
-                    title="Top Customers by Sales"
+                    title="Top Customers by Order Value"
                     onRetry={() => void customerQuery.refetch()}
                   />
                 ) : (
                   <CustomersTable
-                    title="Top Customers by Sales"
-                    description="Customers by sales in the selected period"
+                    title="Top Customers by Order Value"
+                    description="Customers ranked by final order totals in the selected period"
                     customers={customerQuery.data?.customer_sales || []}
                     currencyCode={customerQuery.data?.currency_code || 'EUR'}
                   />
@@ -1089,6 +1213,7 @@ const AnalyticsPage = () => {
                     </Text>
                     <PeriodComparisonLabel
                       size="xsmall"
+                      comparison={comparison}
                       percentage={
                         (returnQuery.data?.prev_returns_percent ?? 0) / 100
                       }
@@ -1110,6 +1235,7 @@ const AnalyticsPage = () => {
                     </Text>
                     <PeriodComparisonLabel
                       size="xsmall"
+                      comparison={comparison}
                       percentage={
                         (returnQuery.data?.prev_return_rate_percent ?? 0) / 100
                       }
@@ -1131,6 +1257,7 @@ const AnalyticsPage = () => {
                 ) : (
                   <ReturnedValueMetrics
                     entries={returnQuery.data?.returned_value ?? []}
+                    comparison={comparison}
                   />
                 )}
               </Container>

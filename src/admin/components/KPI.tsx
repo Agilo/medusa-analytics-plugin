@@ -147,13 +147,13 @@ export const TotalSales = () => {
 
   return (
     <ChartCard
-      title="Total Sales"
+      title="Order Value"
       compact
       className="h-full"
       action={
         <AnalyticsLinkButton
           href={withOptionalAnalyticsRange(
-            '/app/analytics#:~:text=Sales%20Over%20Time',
+            '/app/analytics#:~:text=Order%20Value%20Over%20Time',
             range,
           )}
         />

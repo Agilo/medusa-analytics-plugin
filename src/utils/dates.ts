@@ -60,6 +60,26 @@ export function startOfUtcMonth(date: Date, monthOffset = 0): Date {
   return utcDate(date.getUTCFullYear(), date.getUTCMonth() + monthOffset, 1);
 }
 
+export function startOfUtcYear(date: Date, yearOffset = 0): Date {
+  return utcDate(date.getUTCFullYear() + yearOffset, 0, 1);
+}
+
+export function startOfUtcQuarter(date: Date, quarterOffset = 0): Date {
+  const quarterStartMonth = Math.floor(date.getUTCMonth() / 3) * 3;
+  return utcDate(
+    date.getUTCFullYear(),
+    quarterStartMonth + quarterOffset * 3,
+    1,
+  );
+}
+
+export function addUtcYears(date: Date, years: number): Date {
+  const year = date.getUTCFullYear() + years;
+  const month = date.getUTCMonth();
+  const lastDayOfMonth = utcDate(year, month + 1, 0).getUTCDate();
+  return utcDate(year, month, Math.min(date.getUTCDate(), lastDayOfMonth));
+}
+
 export function endOfUtcMonth(date: Date, monthOffset = 0): Date {
   return utcDate(
     date.getUTCFullYear(),

@@ -8,6 +8,7 @@ import {
 import {
   dateOnlyRangeSchema,
   formatZodIssues,
+  ANALYTICS_EXCLUDED_ORDER_STATUSES,
 } from '../../../../utils/orders';
 
 const DEFAULT_THRESHOLD = 5;
@@ -59,7 +60,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
         $gte: validatedQuery.date_from + 'T00:00:00Z',
         $lte: validatedQuery.date_to + 'T23:59:59.999Z',
       },
-      status: { $nin: ['draft'] },
+      status: { $nin: [...ANALYTICS_EXCLUDED_ORDER_STATUSES] },
     },
   })) as { data: OrderDTO[] };
 

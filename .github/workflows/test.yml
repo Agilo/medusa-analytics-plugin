@@ -60,7 +60,6 @@ jobs:
       redis:
         image: redis
         options: >-
-          --sysctl vm.overcommit_memory=1
           --health-cmd "redis-cli ping"
           --health-interval 10s
           --health-timeout 5s

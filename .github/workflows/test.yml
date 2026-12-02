@@ -135,6 +135,5 @@ jobs:
             @swc/core@${{ matrix.medusa-version.swc-core }}
       - run: yarn test
         env:
-          DB_TEMP_NAME: medusa_test
           PGUSER: postgres
           PGPASSWORD: postgres

@@ -45,7 +45,7 @@ export const PeriodComparisonLabel: React.FC<PeriodComparisonLabelProps> = ({
               ? ' decrease'
               : ' change'}
         </span>{' '}
-        from the previous period
+        vs. prior period
       </>
     )}
   </Text>

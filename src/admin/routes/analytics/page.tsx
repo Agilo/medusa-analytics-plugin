@@ -66,10 +66,165 @@ import { ReturnedProductsTableSkeleton } from '../../skeletons/ReturnedProductsT
 
 const NO_RETURNED_VARIANTS: ReturnAnalyticsResponse['returned_variants'] = [];
 
-function formatPercentChange(value: number | undefined) {
-  const percent = value || 0;
-  return `${percent > 0 ? '+' : ''}${percent}% from previous period`;
-}
+type ReturnedValueEntry = ReturnAnalyticsResponse['returned_value'][number];
+
+const ReturnedValueMetrics: React.FC<{ entries: ReturnedValueEntry[] }> = ({
+  entries,
+}) => {
+  const trackRef = React.useRef<HTMLDivElement>(null);
+  const [activeCurrencyCode, setActiveCurrencyCode] = React.useState(
+    entries[0]?.currency_code,
+  );
+  const activeEntryIndex = entries.findIndex(
+    (entry) => entry.currency_code === activeCurrencyCode,
+  );
+  const activeIndex = activeEntryIndex === -1 ? 0 : activeEntryIndex;
+
+  const updateActiveIndex = () => {
+    const track = trackRef.current;
+    if (!track || !entries.length) return;
+
+    const trackRect = track.getBoundingClientRect();
+    const children = Array.from(track.children) as HTMLElement[];
+    const maxScrollLeft = track.scrollWidth - track.clientWidth;
+    let nearestIndex = 0;
+    let nearestDistance = Number.POSITIVE_INFINITY;
+
+    if (track.scrollLeft >= maxScrollLeft - 1) {
+      nearestIndex = children.length - 1;
+    } else {
+      children.forEach((child, index) => {
+        const childRect = child.getBoundingClientRect();
+        const distance = Math.abs(childRect.left - trackRect.left);
+        if (distance < nearestDistance) {
+          nearestDistance = distance;
+          nearestIndex = index;
+        }
+      });
+    }
+
+    setActiveCurrencyCode(entries[nearestIndex]?.currency_code);
+  };
+
+  const goToEntry = (index: number) => {
+    const track = trackRef.current;
+    const child = track?.children[index] as HTMLElement | undefined;
+    if (track && child) {
+      const left =
+        track.scrollLeft +
+        child.getBoundingClientRect().left -
+        track.getBoundingClientRect().left;
+      track.scrollTo({ left, behavior: 'smooth' });
+      setActiveCurrencyCode(entries[index]?.currency_code);
+    }
+  };
+
+  // CSS keeps up to four currencies inline, and switches to content-sized
+  // slides at five or more, or when two or more need a narrow card.
+  return (
+    <div className="group/returned-value relative min-w-0 flex-1">
+      <Text size="small">Returned Value</Text>
+      <div
+        className={[
+          'absolute right-0 top-0 hidden items-center gap-0',
+          'group-has-[.returned-value-metric:nth-child(5)]/returned-value:flex',
+          '@max-[28rem]/returns-metric-card:group-has-[.returned-value-metric:nth-child(3)]/returned-value:flex',
+          '@max-[22rem]/returns-metric-card:group-has-[.returned-value-metric:nth-child(2)]/returned-value:flex',
+          '@max-[22rem]/returns-metric-card:static',
+          '@max-[22rem]/returns-metric-card:mt-1',
+          '@max-[22rem]/returns-metric-card:justify-end',
+        ].join(' ')}
+        role="group"
+        aria-label="Returned value currencies"
+      >
+        {entries.map((entry, index) => (
+          <button
+            key={entry.currency_code}
+            type="button"
+            aria-label={`Show ${entry.currency_code} returned value`}
+            aria-current={activeIndex === index ? 'true' : undefined}
+            onClick={() => goToEntry(index)}
+            className="group flex size-6 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            <span
+              aria-hidden="true"
+              className={`size-1.5 rounded-full transition-colors ${
+                activeIndex === index
+                  ? 'bg-ui-fg-base'
+                  : 'bg-ui-border-base group-hover:bg-ui-fg-muted'
+              }`}
+            />
+          </button>
+        ))}
+      </div>
+      <div
+        ref={trackRef}
+        onScroll={updateActiveIndex}
+        className={[
+          'grid min-w-0 grid-flow-col auto-cols-fr gap-5 overflow-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+          'group-has-[.returned-value-metric:nth-child(5)]/returned-value:contain-paint',
+          'group-has-[.returned-value-metric:nth-child(5)]/returned-value:flex',
+          'group-has-[.returned-value-metric:nth-child(5)]/returned-value:flex-nowrap',
+          'group-has-[.returned-value-metric:nth-child(5)]/returned-value:overflow-x-auto',
+          'group-has-[.returned-value-metric:nth-child(5)]/returned-value:scroll-smooth',
+          'group-has-[.returned-value-metric:nth-child(5)]/returned-value:snap-x',
+          'group-has-[.returned-value-metric:nth-child(5)]/returned-value:snap-mandatory',
+          '@max-[28rem]/returns-metric-card:group-has-[.returned-value-metric:nth-child(3)]/returned-value:contain-paint',
+          '@max-[28rem]/returns-metric-card:group-has-[.returned-value-metric:nth-child(3)]/returned-value:flex',
+          '@max-[28rem]/returns-metric-card:group-has-[.returned-value-metric:nth-child(3)]/returned-value:flex-nowrap',
+          '@max-[28rem]/returns-metric-card:group-has-[.returned-value-metric:nth-child(3)]/returned-value:overflow-x-auto',
+          '@max-[28rem]/returns-metric-card:group-has-[.returned-value-metric:nth-child(3)]/returned-value:scroll-smooth',
+          '@max-[28rem]/returns-metric-card:group-has-[.returned-value-metric:nth-child(3)]/returned-value:snap-x',
+          '@max-[28rem]/returns-metric-card:group-has-[.returned-value-metric:nth-child(3)]/returned-value:snap-mandatory',
+          '@max-[22rem]/returns-metric-card:group-has-[.returned-value-metric:nth-child(2)]/returned-value:contain-paint',
+          '@max-[22rem]/returns-metric-card:group-has-[.returned-value-metric:nth-child(2)]/returned-value:flex',
+          '@max-[22rem]/returns-metric-card:group-has-[.returned-value-metric:nth-child(2)]/returned-value:flex-nowrap',
+          '@max-[22rem]/returns-metric-card:group-has-[.returned-value-metric:nth-child(2)]/returned-value:overflow-x-auto',
+          '@max-[22rem]/returns-metric-card:group-has-[.returned-value-metric:nth-child(2)]/returned-value:scroll-smooth',
+          '@max-[22rem]/returns-metric-card:group-has-[.returned-value-metric:nth-child(2)]/returned-value:snap-x',
+          '@max-[22rem]/returns-metric-card:group-has-[.returned-value-metric:nth-child(2)]/returned-value:snap-mandatory',
+        ].join(' ')}
+      >
+        {entries.map((entry) => {
+          const formattedValue = new Intl.NumberFormat(undefined, {
+            style: 'currency',
+            currency: entry.currency_code,
+          }).format(entry.value);
+          const codeIsVisible = formattedValue
+            .toUpperCase()
+            .includes(entry.currency_code.toUpperCase());
+
+          return (
+            <div
+              key={entry.currency_code}
+              className={[
+                'returned-value-metric flex min-w-0 snap-start flex-col',
+                'group-has-[.returned-value-metric:nth-child(5)]/returned-value:flex-none',
+                '@max-[28rem]/returns-metric-card:group-has-[.returned-value-metric:nth-child(3)]/returned-value:flex-none',
+                '@max-[22rem]/returns-metric-card:group-has-[.returned-value-metric:nth-child(2)]/returned-value:flex-none',
+              ].join(' ')}
+            >
+              <div className="flex min-w-0 items-baseline gap-1.5">
+                <Text size="xlarge" weight="plus" className="whitespace-nowrap">
+                  {formattedValue}
+                </Text>
+                {!codeIsVisible && (
+                  <Text size="xsmall" className="text-ui-fg-muted">
+                    {entry.currency_code.toUpperCase()}
+                  </Text>
+                )}
+              </div>
+              <PeriodComparisonLabel
+                size="xsmall"
+                percentage={entry.prev_percent / 100}
+              />
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
 
 // Helper functions to convert between DateRange and RangeValue<DateValue>
 function utcDateToCalendarDate(date: Date): CalendarDate {
@@ -879,8 +1034,8 @@ const AnalyticsPage = () => {
             </div>
           </Tabs.Content>
           <Tabs.Content value="returns">
-            <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-3">
-              <Container className="relative">
+            <div className="mb-4 grid min-w-0 grid-cols-1 items-stretch gap-4 md:grid-cols-4">
+              <Container className="@container/returns-metric-card relative flex min-w-0 flex-col pb-0">
                 <ArrowUturnLeft className="absolute right-6 top-4 text-ui-fg-muted" />
                 <Text size="small">Total Returns</Text>
                 {returnQuery.isLoading ? (
@@ -892,15 +1047,16 @@ const AnalyticsPage = () => {
                     <Text size="xlarge" weight="plus">
                       {returnQuery.data?.total_returns ?? 0}
                     </Text>
-                    <Text size="xsmall" className="text-ui-fg-muted">
-                      {formatPercentChange(
-                        returnQuery.data?.prev_returns_percent,
-                      )}
-                    </Text>
+                    <PeriodComparisonLabel
+                      size="xsmall"
+                      percentage={
+                        (returnQuery.data?.prev_returns_percent ?? 0) / 100
+                      }
+                    />
                   </>
                 )}
               </Container>
-              <Container className="relative">
+              <Container className="@container/returns-metric-card relative flex min-w-0 flex-col pb-0">
                 <ReceiptPercent className="absolute right-6 top-4 text-ui-fg-muted" />
                 <Text size="small">Return Rate</Text>
                 {returnQuery.isLoading ? (
@@ -912,37 +1068,30 @@ const AnalyticsPage = () => {
                     <Text size="xlarge" weight="plus">
                       {returnQuery.data?.return_rate ?? 0}%
                     </Text>
-                    <Text size="xsmall" className="text-ui-fg-muted">
-                      {formatPercentChange(
-                        returnQuery.data?.prev_return_rate_percent,
-                      )}
-                    </Text>
+                    <PeriodComparisonLabel
+                      size="xsmall"
+                      percentage={
+                        (returnQuery.data?.prev_return_rate_percent ?? 0) / 100
+                      }
+                    />
                   </>
                 )}
               </Container>
-              <Container className="relative">
-                <ChartBar className="absolute right-6 top-4 text-ui-fg-muted" />
-                <Text size="small">Returned Value</Text>
+              <Container className="@container/returns-metric-card relative col-span-1 flex min-w-0 flex-col pb-0 md:col-span-2">
                 {returnQuery.isLoading ? (
-                  <SmallCardSkeleton />
+                  <>
+                    <Text size="small">Returned Value</Text>
+                    <SmallCardSkeleton />
+                  </>
                 ) : returnQuery.isError ? (
-                  <MetricErrorState />
+                  <>
+                    <Text size="small">Returned Value</Text>
+                    <MetricErrorState />
+                  </>
                 ) : (
-                  <div className="space-y-2">
-                    {(returnQuery.data?.returned_value ?? []).map((entry) => (
-                      <div key={entry.currency_code}>
-                        <Text size="xlarge" weight="plus">
-                          {new Intl.NumberFormat(undefined, {
-                            style: 'currency',
-                            currency: entry.currency_code,
-                          }).format(entry.value)}
-                        </Text>
-                        <Text size="xsmall" className="text-ui-fg-muted">
-                          {formatPercentChange(entry.prev_percent)}
-                        </Text>
-                      </div>
-                    ))}
-                  </div>
+                  <ReturnedValueMetrics
+                    entries={returnQuery.data?.returned_value ?? []}
+                  />
                 )}
               </Container>
             </div>

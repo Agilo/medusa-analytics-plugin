@@ -33,12 +33,14 @@ __metadata:
     lucide-react: "npm:^0.563.0"
     luxon: "npm:^3.6.1"
     pg-god: "npm:^1.0.12"
+    posthog-node: "npm:^5.57.0"
     prettier: "npm:^3.7.3"
     prop-types: "npm:^15.8.1"
     react: "npm:^18.0.0"
     react-aria-components: "npm:^1.10.1"
     react-day-picker: "npm:^9.13.2"
     react-dom: "npm:^18.0.0"
+    react-is: "npm:^18.3.1"
     recharts: "npm:^3.7.0"
     tailwind-merge: "npm:^3.4.0"
     tailwindcss: "npm:^4.1.8"
@@ -55,6 +57,7 @@ __metadata:
     "@medusajs/medusa": ">=2.11.0 <3.0.0"
     "@medusajs/ui": ">=4.0.0 <5.0.0"
     "@tanstack/react-query": ^5.64.2
+    react-is: ^18.0.0 || ^19.0.0
   languageName: unknown
   linkType: soft
 
@@ -4543,6 +4546,22 @@ __metadata:
   peerDependencies:
     "@opentelemetry/api": ^1.1.0
   checksum: 10c0/1774930abdad57a716662a3feffe8a7aca8e4494303356f04c3e958fddcdb1df29d464ca91db890e0501728b4fb6c4b578f3ecb83004bcdc9d7e81b739d24459
+  languageName: node
+  linkType: hard
+
+"@posthog/core@npm:^1.68.0":
+  version: 1.69.9
+  resolution: "@posthog/core@npm:1.69.9"
+  dependencies:
+    "@posthog/types": "npm:^1.428.0"
+  checksum: 10c0/a13f552908221a8146f8b1b7416f779d9318005edaf321e9fc2921a79adba5542355e61f442cdd12e24a875ac377aeab53ed2f19d978b7c512566c5482358dcd
+  languageName: node
+  linkType: hard
+
+"@posthog/types@npm:^1.428.0":
+  version: 1.428.0
+  resolution: "@posthog/types@npm:1.428.0"
+  checksum: 10c0/2975f2a572e1c5433600e2f13f88c24f35afe98ec61b80f504da803b5988f7820000f772c4e1aa756e9d238a64ef9c181367128a312875f70968d672edb98e0a
   languageName: node
   linkType: hard
 
@@ -15952,6 +15971,26 @@ __metadata:
   languageName: node
   linkType: hard
 
+"posthog-node@npm:^5.57.0":
+  version: 5.74.0
+  resolution: "posthog-node@npm:5.74.0"
+  dependencies:
+    "@posthog/core": "npm:^1.68.0"
+  peerDependencies:
+    "@opentelemetry/api": ^1.2.0
+    "@react-email/render": ^2.1.0
+    rxjs: ^7.0.0
+  peerDependenciesMeta:
+    "@opentelemetry/api":
+      optional: true
+    "@react-email/render":
+      optional: true
+    rxjs:
+      optional: true
+  checksum: 10c0/a923591da11b176e3a31dd94087a3459201cbb261a4ee9a96f4b71e5599d9aad0d9b49c5bd9949c4f3180ab479200af04afbf7c56b15913ecc49da22f351d335
+  languageName: node
+  linkType: hard
+
 "prettier@npm:^3.7.3":
   version: 3.8.1
   resolution: "prettier@npm:3.8.1"
@@ -16389,7 +16428,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-is@npm:^18.0.0":
+"react-is@npm:^18.0.0, react-is@npm:^18.3.1":
   version: 18.3.1
   resolution: "react-is@npm:18.3.1"
   checksum: 10c0/f2f1e60010c683479e74c63f96b09fb41603527cd131a9959e2aee1e5a8b0caf270b365e5ca77d4a6b18aae659b60a86150bb3979073528877029b35aecd2072

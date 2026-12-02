@@ -18,11 +18,11 @@ jobs:
     runs-on: ubuntu-22.04
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Enable Corepack
         run: corepack enable
       - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
           cache: "yarn"
@@ -39,9 +39,19 @@ jobs:
           - version: "2.11.0"
             swc-core: "1.5.7"
             ui-version: "4.1.3"
+            react-version: "^18.3.1"
+            react-types-version: "^18.3.2"
+            react-dom-types-version: "^18.2.25"
+            react-is-version: "^18.3.1"
+            posthog-version: "^4.17.1"
           - version: latest
             swc-core: latest
             ui-version: "^4"
+            react-version: "^19.3.1"
+            react-types-version: "^19.3.0"
+            react-dom-types-version: "^19.3.0"
+            react-is-version: "^19.3.1"
+            posthog-version: "^5.57.0"
 
     runs-on: ubuntu-22.04
 
@@ -49,6 +59,7 @@ jobs:
       redis:
         image: redis
         options: >-
+          --sysctl vm.overcommit_memory=1
           --health-cmd "redis-cli ping"
           --health-interval 10s
           --health-timeout 5s
@@ -59,10 +70,9 @@ jobs:
       postgres:
         image: postgres
         env:
-          POSTGRES_PASSWORD: ""
+          POSTGRES_PASSWORD: postgres
           POSTGRES_USER: postgres
           POSTGRES_DB: medusa_test
-          POSTGRES_HOST_AUTH_METHOD: trust
         options: >-
           --health-cmd pg_isready
           --health-interval 10s
@@ -72,11 +82,11 @@ jobs:
           - 5432:5432
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Enable Corepack
         run: corepack enable
       - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
           cache: "yarn"
@@ -116,10 +126,18 @@ jobs:
             @medusajs/medusa@$MEDUSA_VERSION \
             @medusajs/test-utils@$MEDUSA_VERSION \
             @medusajs/ui@${{ matrix.medusa-version.ui-version }} \
+            react@${{ matrix.medusa-version.react-version }} \
+            react-dom@${{ matrix.medusa-version.react-version }} \
+            @types/react@${{ matrix.medusa-version.react-types-version }} \
+            @types/react-dom@${{ matrix.medusa-version.react-dom-types-version }} \
+            react-is@${{ matrix.medusa-version.react-is-version }} \
+            posthog-node@${{ matrix.medusa-version.posthog-version }} \
             @swc/core@${{ matrix.medusa-version.swc-core }}
       - run: yarn test
         env:
           DB_TEMP_NAME: medusa_test
+          PGUSER: postgres
+          PGPASSWORD: postgres
 
   publish:
     needs:
@@ -128,10 +146,10 @@ jobs:
     runs-on: ubuntu-22.04
     environment: production
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Enable Corepack
         run: corepack enable
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: "yarn"

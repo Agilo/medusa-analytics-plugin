@@ -13,7 +13,6 @@ jobs:
     strategy:
       matrix:
         node-version:
-          - 20
           - 22
           - 24
 
@@ -35,18 +34,15 @@ jobs:
     strategy:
       matrix:
         node-version:
-          - 20
           - 22
           - 24
         medusa-version:
           - version: "2.11.0"
             swc-core: "1.5.7"
-          - version: "2.11.3"
-            swc-core: "1.7.42"
-          - version: "2.12.6"
-            swc-core: "1.7.42"
-          - version: "2.13.3"
-            swc-core: "1.15.18"
+            ui-version: "4.1.3"
+          - version: latest
+            swc-core: latest
+            ui-version: "^4"
 
     runs-on: ubuntu-22.04
 
@@ -86,15 +82,41 @@ jobs:
           node-version: ${{ matrix.node-version }}
           cache: "yarn"
       - run: yarn install --immutable
-      - name: Install Medusa version ${{ matrix.medusa-version.version }}
+      - name: Resolve latest stable Medusa 2.x version
+        id: latest-medusa
+        if: matrix.medusa-version.version == 'latest'
+        run: |
+          version=$(npm view @medusajs/medusa@2 version --json | node -e '
+            let input = "";
+            process.stdin.on("data", (chunk) => (input += chunk));
+            process.stdin.on("end", () => {
+              const value = JSON.parse(input);
+              const versions = (Array.isArray(value) ? value : [value])
+                .filter((version) => /^2\.\d+\.\d+$/.test(version))
+                .sort((a, b) => {
+                  const left = a.split(".").map(Number);
+                  const right = b.split(".").map(Number);
+                  return left[1] - right[1] || left[2] - right[2];
+                });
+              if (!versions.length) {
+                throw new Error("No stable Medusa 2.x version was found");
+              }
+              process.stdout.write(versions[versions.length - 1]);
+            });
+          ')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Install Medusa version ${{ steps.latest-medusa.outputs.version || matrix.medusa-version.version }}
+        env:
+          MEDUSA_VERSION: ${{ steps.latest-medusa.outputs.version || matrix.medusa-version.version }}
         run: |
           yarn add -D \
-            @medusajs/admin-sdk@${{ matrix.medusa-version.version }} \
-            @medusajs/cli@${{ matrix.medusa-version.version }} \
-            @medusajs/framework@${{ matrix.medusa-version.version }} \
-            @medusajs/icons@${{ matrix.medusa-version.version }} \
-            @medusajs/medusa@${{ matrix.medusa-version.version }} \
-            @medusajs/test-utils@${{ matrix.medusa-version.version }} \
+            @medusajs/admin-sdk@$MEDUSA_VERSION \
+            @medusajs/cli@$MEDUSA_VERSION \
+            @medusajs/framework@$MEDUSA_VERSION \
+            @medusajs/icons@$MEDUSA_VERSION \
+            @medusajs/medusa@$MEDUSA_VERSION \
+            @medusajs/test-utils@$MEDUSA_VERSION \
+            @medusajs/ui@${{ matrix.medusa-version.ui-version }} \
             @swc/core@${{ matrix.medusa-version.swc-core }}
       - run: yarn test
         env:

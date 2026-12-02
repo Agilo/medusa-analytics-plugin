@@ -513,7 +513,7 @@ const AnalyticsPage = () => {
         const isRangeBoundary = isRangeStart || isRangeEnd;
 
         return clx(
-          'flex size-9 cursor-pointer items-center justify-center rounded-md text-sm outline-none transition-colors hover:bg-ui-bg-base-hover focus-visible:shadow-borders-interactive-with-active',
+          'flex size-9 cursor-pointer items-center justify-center rounded-md text-sm outline-hidden transition-colors hover:bg-ui-bg-base-hover focus-visible:shadow-borders-interactive-with-active',
           state.isOutsideMonth && !isInSelectedRange
             ? 'text-ui-fg-disabled'
             : 'text-ui-fg-base',
@@ -585,7 +585,7 @@ const AnalyticsPage = () => {
                 {(segment) => (
                   <DateSegment
                     segment={segment}
-                    className="rounded-sm text-ui-fg-base outline-none caret-transparent focus:bg-ui-bg-subtle data-[placeholder]:text-ui-fg-muted"
+                    className="rounded-sm text-ui-fg-base outline-hidden caret-transparent focus:bg-ui-bg-subtle data-[placeholder]:text-ui-fg-muted"
                   />
                 )}
               </DateInput>
@@ -599,16 +599,16 @@ const AnalyticsPage = () => {
                 {(segment) => (
                   <DateSegment
                     segment={segment}
-                    className="rounded-sm text-ui-fg-base outline-none caret-transparent focus:bg-ui-bg-subtle data-placeholder:text-ui-fg-muted"
+                    className="rounded-sm text-ui-fg-base outline-hidden caret-transparent focus:bg-ui-bg-subtle data-placeholder:text-ui-fg-muted"
                   />
                 )}
               </DateInput>
-              <Button className="rounded p-1 text-ui-fg-muted outline-none transition-colors hover:bg-ui-bg-base-hover hover:text-ui-fg-base focus-visible:shadow-borders-interactive-with-active">
+              <Button className="rounded-sm p-1 text-ui-fg-muted outline-hidden transition-colors hover:bg-ui-bg-base-hover hover:text-ui-fg-base focus-visible:shadow-borders-interactive-with-active">
                 <ChevronDown className="size-4 shrink-0" />
               </Button>
             </Group>
-            <Popover className="z-50 w-auto p-0 outline-none">
-              <Dialog className="max-w-fit rounded-lg border border-ui-border-base bg-ui-bg-base p-4 text-ui-fg-base shadow-elevation-flyout outline-none">
+            <Popover className="z-50 w-auto p-0 outline-hidden">
+              <Dialog className="max-w-fit rounded-lg border border-ui-border-base bg-ui-bg-base p-4 text-ui-fg-base shadow-elevation-flyout outline-hidden">
                 <RangeCalendar
                   className="w-fit"
                   visibleDuration={{ months: 2 }}
@@ -616,14 +616,14 @@ const AnalyticsPage = () => {
                   <header className="mb-3 grid grid-cols-[32px_1fr_32px] items-center gap-2">
                     <Button
                       slot="previous"
-                      className="rounded-md p-2 text-ui-fg-muted outline-none transition-colors hover:bg-ui-bg-base-hover hover:text-ui-fg-base focus-visible:shadow-borders-interactive-with-active"
+                      className="rounded-md p-2 text-ui-fg-muted outline-hidden transition-colors hover:bg-ui-bg-base-hover hover:text-ui-fg-base focus-visible:shadow-borders-interactive-with-active"
                     >
                       <ChevronLeft className="size-4" />
                     </Button>
                     <AriaHeading className="text-center text-sm font-semibold text-ui-fg-base" />
                     <Button
                       slot="next"
-                      className="rounded-md p-2 text-ui-fg-muted outline-none transition-colors hover:bg-ui-bg-base-hover hover:text-ui-fg-base focus-visible:shadow-borders-interactive-with-active"
+                      className="rounded-md p-2 text-ui-fg-muted outline-hidden transition-colors hover:bg-ui-bg-base-hover hover:text-ui-fg-base focus-visible:shadow-borders-interactive-with-active"
                     >
                       <ChevronRight className="size-4" />
                     </Button>

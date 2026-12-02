@@ -1035,7 +1035,7 @@ const AnalyticsPage = () => {
           </Tabs.Content>
           <Tabs.Content value="returns">
             <div className="mb-4 grid min-w-0 grid-cols-1 items-stretch gap-4 md:grid-cols-4">
-              <Container className="@container/returns-metric-card relative flex min-w-0 flex-col pb-0">
+              <Container className="@container/returns-metric-card relative flex min-w-0 flex-col pb-4">
                 <ArrowUturnLeft className="absolute right-6 top-4 text-ui-fg-muted" />
                 <Text size="small">Total Returns</Text>
                 {returnQuery.isLoading ? (
@@ -1056,7 +1056,7 @@ const AnalyticsPage = () => {
                   </>
                 )}
               </Container>
-              <Container className="@container/returns-metric-card relative flex min-w-0 flex-col pb-0">
+              <Container className="@container/returns-metric-card relative flex min-w-0 flex-col pb-4">
                 <ReceiptPercent className="absolute right-6 top-4 text-ui-fg-muted" />
                 <Text size="small">Return Rate</Text>
                 {returnQuery.isLoading ? (
@@ -1077,7 +1077,7 @@ const AnalyticsPage = () => {
                   </>
                 )}
               </Container>
-              <Container className="@container/returns-metric-card relative col-span-1 flex min-w-0 flex-col pb-0 md:col-span-2">
+              <Container className="@container/returns-metric-card relative col-span-1 flex min-w-0 flex-col pb-4 md:col-span-2">
                 {returnQuery.isLoading ? (
                   <>
                     <Text size="small">Returned Value</Text>

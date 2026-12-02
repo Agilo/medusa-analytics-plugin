@@ -337,6 +337,19 @@ const AnalyticsPage = () => {
       : 'custom',
     date,
   );
+  const currentAverageSalesPerCustomer = customerQuery.data?.total_customers
+    ? (orderQuery.data?.total_sales ?? 0) / customerQuery.data.total_customers
+    : 0;
+  const previousAverageSalesPerCustomer = customerQuery.data
+    ?.previous_total_customers
+    ? (orderQuery.data?.previous_total_sales ?? 0) /
+      customerQuery.data.previous_total_customers
+    : 0;
+  const averageSalesPerCustomerChange =
+    previousAverageSalesPerCustomer > 0
+      ? (currentAverageSalesPerCustomer - previousAverageSalesPerCustomer) /
+        previousAverageSalesPerCustomer
+      : null;
 
   const activeTab = searchParams.get('tab') || 'orders';
   const returnQuery = useReturnAnalytics(
@@ -880,9 +893,18 @@ const AnalyticsPage = () => {
                 ) : customerQuery.isError ? (
                   <MetricErrorState />
                 ) : (
-                  <Text size="xlarge" weight="plus">
-                    {customerQuery.data?.total_customers || 0}
-                  </Text>
+                  <>
+                    <Text size="xlarge" weight="plus">
+                      {customerQuery.data?.total_customers || 0}
+                    </Text>
+                    <PeriodComparisonLabel
+                      size="xsmall"
+                      percentage={
+                        (customerQuery.data?.prev_total_customers_percent ??
+                          0) / 100
+                      }
+                    />
+                  </>
                 )}
               </Container>
               <Container className="relative">
@@ -893,9 +915,18 @@ const AnalyticsPage = () => {
                 ) : customerQuery.isError ? (
                   <MetricErrorState />
                 ) : (
-                  <Text size="xlarge" weight="plus">
-                    {customerQuery.data?.new_customers || 0}
-                  </Text>
+                  <>
+                    <Text size="xlarge" weight="plus">
+                      {customerQuery.data?.new_customers || 0}
+                    </Text>
+                    <PeriodComparisonLabel
+                      size="xsmall"
+                      percentage={
+                        (customerQuery.data?.prev_new_customers_percent ??
+                          0) / 100
+                      }
+                    />
+                  </>
                 )}
               </Container>
               <Container className="relative">
@@ -906,9 +937,18 @@ const AnalyticsPage = () => {
                 ) : customerQuery.isError ? (
                   <MetricErrorState />
                 ) : (
-                  <Text size="xlarge" weight="plus">
-                    {customerQuery.data?.returning_customers || 0}
-                  </Text>
+                  <>
+                    <Text size="xlarge" weight="plus">
+                      {customerQuery.data?.returning_customers || 0}
+                    </Text>
+                    <PeriodComparisonLabel
+                      size="xsmall"
+                      percentage={
+                        (customerQuery.data?.prev_returning_customers_percent ??
+                          0) / 100
+                      }
+                    />
+                  </>
                 )}
               </Container>
               <Container className="relative">
@@ -919,18 +959,18 @@ const AnalyticsPage = () => {
                 ) : customerQuery.isError || orderQuery.isError ? (
                   <MetricErrorState />
                 ) : (
-                  <Text size="xlarge" weight="plus">
-                    {new Intl.NumberFormat(undefined, {
-                      currency: customerQuery.data?.currency_code || 'EUR',
-                      style: 'currency',
-                    }).format(
-                      customerQuery.data?.total_customers &&
-                        customerQuery.data.total_customers > 0
-                        ? (orderQuery.data?.total_sales || 0) /
-                            customerQuery.data.total_customers
-                        : 0,
-                    )}
-                  </Text>
+                  <>
+                    <Text size="xlarge" weight="plus">
+                      {new Intl.NumberFormat(undefined, {
+                        currency: customerQuery.data?.currency_code || 'EUR',
+                        style: 'currency',
+                      }).format(currentAverageSalesPerCustomer)}
+                    </Text>
+                    <PeriodComparisonLabel
+                      size="xsmall"
+                      percentage={averageSalesPerCustomerChange}
+                    />
+                  </>
                 )}
               </Container>
             </div>

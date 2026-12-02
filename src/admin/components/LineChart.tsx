@@ -275,17 +275,12 @@ export const LineChart: React.FC<LineChartProps> = ({
             <XAxis
               dataKey={xAxisDataKey}
               height={compact ? 18 : 30}
-              ticks={
-                compact && data && data.length > 1
-                  ? [data[0][xAxisDataKey], data[data.length - 1][xAxisDataKey]]
-                  : undefined
-              }
               tick={sparkline ? false : axisStyle(theme.tick, compact)}
               tickFormatter={(value) => formatDateTick(String(value))}
               axisLine={sparkline ? false : { stroke: theme.axis }}
               tickLine={false}
               tickMargin={compact ? 2 : 8}
-              minTickGap={compactComparison ? 80 : compact ? 28 : 16}
+              minTickGap={compactComparison ? 32 : compact ? 20 : 16}
             />
             <YAxis
               tickFormatter={yAxisTickFormatter}

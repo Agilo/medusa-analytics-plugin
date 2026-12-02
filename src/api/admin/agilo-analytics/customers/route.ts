@@ -11,6 +11,7 @@ import {
   formatZodIssues,
   getAllDateGroupingKeys,
   getDateGroupingKey,
+  getPercentChange,
 } from '../../../../utils/orders';
 import { formatDateOnly } from '../../../../utils/dates';
 import {
@@ -40,25 +41,41 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     logger,
   });
 
-  const { data: orders } = (await query.graph({
-    entity: 'order',
-    fields: [
-      'id',
-      'created_at',
-      'customer.*',
-      'customer.orders.*',
-      'currency_code',
-      'customer.groups.*',
-      'total',
-    ],
-    filters: {
-      created_at: {
-        $gte: result.data.date_from + 'T00:00:00Z',
-        $lte: result.data.date_to + 'T23:59:59.999Z',
+  const { days, current, previous } = calculateDateRangeMethod.custom({
+    ...result.data,
+    preset: 'custom',
+  });
+  const currentFrom = formatDateOnly(current.start);
+  const currentTo = formatDateOnly(current.end);
+  const previousFrom = formatDateOnly(previous.start);
+  const previousTo = formatDateOnly(previous.end);
+  const fetchOrders = async (from: string, to: string) => {
+    const { data } = (await query.graph({
+      entity: 'order',
+      fields: [
+        'id',
+        'created_at',
+        'customer.*',
+        'customer.orders.*',
+        'currency_code',
+        'customer.groups.*',
+        'total',
+      ],
+      filters: {
+        created_at: {
+          $gte: from + 'T00:00:00Z',
+          $lte: to + 'T23:59:59.999Z',
+        },
+        status: { $nin: ['draft', 'canceled'] },
       },
-      status: { $nin: ['draft', 'canceled'] },
-    },
-  })) as { data: (OrderDTO & { customer?: CustomerDTO | null })[] };
+    })) as { data: (OrderDTO & { customer?: CustomerDTO | null })[] };
+
+    return data;
+  };
+  const [orders, previousOrders] = await Promise.all([
+    fetchOrders(currentFrom, currentTo),
+    fetchOrders(previousFrom, previousTo),
+  ]);
 
   const customers = Object.values(
     orders.reduce(
@@ -84,22 +101,30 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
           new Date(result.data.date_from + 'T00:00:00Z'),
       ),
   );
-
-  const calculateDateRange = calculateDateRangeMethod['custom'];
-  if (!calculateDateRange) {
-    throw new MedusaError(
-      MedusaError.Types.INVALID_DATA,
-      'Invalid preset value',
-    );
-  }
-
-  const { days, current } = calculateDateRange({
-    ...result.data,
-    preset: 'custom',
-  });
-
-  const currentFrom = formatDateOnly(current.start);
-  const currentTo = formatDateOnly(current.end);
+  const previousCustomers = Object.values(
+    previousOrders.reduce(
+      (acc, { customer }) => {
+        if (customer && !acc[customer.id]) {
+          acc[customer.id] = customer;
+        }
+        return acc;
+      },
+      {} as Record<string, CustomerDTO>,
+    ),
+  );
+  const previousNewCustomers = previousCustomers.filter(
+    (customer) =>
+      customer &&
+      typeof customer === 'object' &&
+      'orders' in customer &&
+      Array.isArray(customer.orders) &&
+      customer.orders.every(
+        (order) =>
+          new Date(order.created_at) >= new Date(previousFrom + 'T00:00:00Z'),
+      ),
+  );
+  const previousReturningCustomers =
+    previousCustomers.length - previousNewCustomers.length;
 
   let groupBy: 'day' | 'week' | 'month' = 'day';
   if (days > 120) {
@@ -229,8 +254,21 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
 
   const customerData = {
     total_customers: customers.length,
+    previous_total_customers: previousCustomers.length,
+    prev_total_customers_percent: getPercentChange(
+      customers.length,
+      previousCustomers.length,
+    ),
     new_customers: newCustomers.length,
+    prev_new_customers_percent: getPercentChange(
+      newCustomers.length,
+      previousNewCustomers.length,
+    ),
     returning_customers: customers.length - newCustomers.length,
+    prev_returning_customers_percent: getPercentChange(
+      customers.length - newCustomers.length,
+      previousReturningCustomers,
+    ),
     customer_count: customerCountArray,
     customer_group: customerGroupArray,
     customer_sales: customerSalesArray,
@@ -242,8 +280,12 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
 
 export type CustomerAnalyticsResponse = {
   total_customers: number;
+  previous_total_customers: number;
+  prev_total_customers_percent: number;
   new_customers: number;
+  prev_new_customers_percent: number;
   returning_customers: number;
+  prev_returning_customers_percent: number;
   customer_count: {
     name: string;
     returning_customers: number;
